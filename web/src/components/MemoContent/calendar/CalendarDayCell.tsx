@@ -22,6 +22,8 @@ export const CalendarDayCell = ({ day, items, dayEvents, events, showTaskDot, sl
   const color = (name: string) => (colorOf ? colorOf(name) : getEventColorByName(name, events));
   const taskItems = items.filter((item) => !item.isEvent);
   const hasTasks = taskItems.length > 0;
+  // 当天的待办里有标了重要的，方点改成红色
+  const hasImportant = taskItems.some((item) => item.important);
   const previewItems = taskItems.slice(0, MAX_PREVIEW_ITEMS);
   const hasEvents = dayEvents.length > 0;
   // 图标一行三格：放不下时前两格放图标，第三格写 "+N"
@@ -67,7 +69,9 @@ export const CalendarDayCell = ({ day, items, dayEvents, events, showTaskDot, sl
         >
           {day.label}
         </span>
-        {showTaskDot && hasTasks && <span className="h-1.5 w-1.5 shrink-0 bg-primary/70" aria-hidden="true" />}
+        {showTaskDot && hasTasks && (
+          <span className={cn("h-1.5 w-1.5 shrink-0", hasImportant ? "bg-red-500" : "bg-primary/70")} aria-hidden="true" />
+        )}
       </div>
       {/* 移动端：events 圆点固定分布在 5 等分格中，按 events 定义顺序对号入座 */}
       {hasEvents && !iconOf && (

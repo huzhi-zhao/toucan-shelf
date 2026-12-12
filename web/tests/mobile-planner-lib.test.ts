@@ -154,6 +154,14 @@ describe("calendar data", () => {
       { text: "记一笔" },
     ]);
   });
+
+  it("marks important todos so the cell can paint its task dot red", () => {
+    const entries = create(ListPlannerEntriesResponseSchema, {
+      todos: [create(TodoSchema, { name: "planner/todos/i", title: "续签护照", date: "2026-10-03", important: true })],
+    });
+    const data = buildCalendarData([], [], entries, { startDate: "2026-09-24", endDate: "2026-11-07" });
+    expect(data.itemsByDate["2026-10-03"]).toEqual([{ text: "续签护照", marker: " ", checked: false, important: true }]);
+  });
 });
 
 const version = (effectiveDate: string, ...habits: string[]): HabitVersion =>

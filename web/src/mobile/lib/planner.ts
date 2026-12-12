@@ -215,7 +215,7 @@ export function buildCalendarData(
   for (const todo of entries?.todos ?? []) {
     if (todo.habit) continue;
     const marker = todoMarker(todo.status);
-    push(todo.date, { text: todo.title, marker, checked: marker === "x" });
+    push(todo.date, { text: todo.title, marker, checked: marker === "x", important: todo.important || undefined });
   }
   for (const note of entries?.notes ?? []) {
     push(note.date, { text: note.content });
