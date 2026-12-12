@@ -7,6 +7,7 @@ export interface CalendarItem {
   isEvent?: boolean; // true = 该条目是一次 event 打点（text 为 event 名称）
   comment?: string; // event 打点附带的评论（`- @3 跑步10分钟`）
   hidden?: boolean; // 已取消勾选但保留评论的 event（`- ~@3 跑步10分钟`），不算发生
+  important?: boolean; // 待办的「重要」开关：当天有一条就把格子右上角的方点画成红色
 }
 
 export interface CalendarGroup {
