@@ -60,6 +60,13 @@ func buildAPIRequest(ctx context.Context, operation *openAPIOperation, arguments
 		if !ok || value == nil {
 			continue
 		}
+		// A repeated parameter (?docs=a&docs=b) comes as a list.
+		if list, isList := value.([]any); isList {
+			for _, item := range list {
+				query.Add(parameter.Name, valueToString(item))
+			}
+			continue
+		}
 		query.Set(parameter.Name, valueToString(value))
 	}
 	if encoded := query.Encode(); encoded != "" {
@@ -83,6 +90,32 @@ func buildAPIRequest(ctx context.Context, operation *openAPIOperation, arguments
 		body = bytes.NewReader(data)
 	}
 
+	req := newInternalRequest(ctx, operation.Method, path, body, authorization, origin)
+	return req, nil
+}
+
+// do calls an API route given by hand, for the tools whose request is not a plain operation of the OpenAPI
+// spec. It returns the status and the decoded JSON body.
+func (a *apiAdapter) do(ctx context.Context, method, path string, query url.Values, body any, authorization, origin string) (int, any, error) {
+	if encoded := query.Encode(); encoded != "" {
+		path += "?" + encoded
+	}
+	var reader io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return 0, nil, errors.Wrap(err, "failed to marshal request body")
+		}
+		reader = bytes.NewReader(data)
+	}
+	recorder := httptest.NewRecorder()
+	a.echoServer.ServeHTTP(recorder, newInternalRequest(ctx, method, path, reader, authorization, origin))
+	value, err := decodeJSONValue(recorder.Body.Bytes())
+	return recorder.Code, value, err
+}
+
+// newInternalRequest is a request to the in-process API, marked as arriving over the MCP channel.
+func newInternalRequest(ctx context.Context, method, path string, body io.Reader, authorization, origin string) *http.Request {
 	// Mark the request as arriving over the MCP channel. An MCP call carries the
 	// user's own PAT, so the creator ID is identical to their web session; the
 	// channel is the only thing that separates agent writes from human ones, and
@@ -100,14 +133,14 @@ func buildAPIRequest(ctx context.Context, operation *openAPIOperation, arguments
 	// in-process-only reason the actor kind travels this way.
 	ctx = base.WithRequestOrigin(ctx, origin)
 
-	req := httptest.NewRequest(operation.Method, path, body).WithContext(ctx)
+	req := httptest.NewRequest(method, path, body).WithContext(ctx)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if authorization != "" {
 		req.Header.Set("Authorization", authorization)
 	}
-	return req, nil
+	return req
 }
 
 func substitutePathParameters(operation *openAPIOperation, arguments map[string]any) (string, error) {

@@ -762,15 +762,42 @@ message SetPlannedWorkoutRequest {
 
   // The whole plan; an empty one clears it.
   Workout workout = 4 [(google.api.field_behavior) = OPTIONAL];
+
+  // Check the plan and report what would happen, without writing anything.
+  // Rules that would refuse the plan come back in problems instead of as an
+  // error.
+  bool dry_run = 5 [(google.api.field_behavior) = OPTIONAL];
+
+  // Apply the stricter rules of the planner connector: every exercise links a
+  // guide (doc) that is in the exercise library and not marked "avoid", and a
+  // plan the user set in the app is not overwritten.
+  bool strict = 6 [(google.api.field_behavior) = OPTIONAL];
 }
 
 message SetPlannedWorkoutResponse {
   // The habit todo, with its plan. Unset when clearing a plan on a day with no
-  // habit todo.
+  // habit todo, and on a dry run.
   Todo todo = 1;
 
   // Whether this call created the todo.
   bool created = 2;
+
+  // Whether this was a dry run: nothing was written.
+  bool dry_run = 3;
+
+  // What the call does or, on a dry run, would do: "create" (a new habit todo
+  // carrying the plan), "set" (a plan where there was none), "replace",
+  // "clear" or "none".
+  string action = 4;
+
+  // The plan the day had before, unset when none.
+  Workout previous = 5;
+
+  // The plan after the call, unset when it clears or there is none.
+  Workout planned = 6;
+
+  // What would refuse the plan, on a dry run. Empty when it would be accepted.
+  repeated string problems = 7;
 }
 
 message DeleteTodoRequest {

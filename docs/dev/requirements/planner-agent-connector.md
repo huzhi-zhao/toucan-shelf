@@ -1,6 +1,7 @@
 # Planner 独立 MCP connector 与动作库
 
-> 状态：**需求已定，未开发**。第 2 节是已经定下的需求，开工前的问题已在 2026-12-18 由用户回答，并入第 2、3 节。
+> 状态：**已开发**（2026-12-19）：动作库、同步接口、planner connector 的 13 个工具都已实现。第 2 节是已经定下的需求，开工前的问题已在 2026-12-18 由用户回答，并入第 2、3 节。
+> 实现与本文的出入见 2.5 末尾「实现时的取舍」。同域两个 connector 已在 Claude 里验证可用。
 > 2026-12-18 起草。决定和理由见 [ADR 0024](../adr/0024-planner-connector-and-synced-exercise-library.md)。
 
 ## 1. 为什么做
@@ -108,7 +109,7 @@
 
 - **端点**：和知识库 MCP 同一个域名、同一套 OAuth 授权流程（路径暂定 `/mcp/planner`），这样 Claude 能像添加 `/mcp` 一样
   把它添加成 connector。外部 agent 单独添加这个 connector，不需要同时连知识库 MCP。
-  实现前先验证：Claude 的 connector 对同一个授权服务器挂两个资源是否顺畅；不顺畅再考虑子域名。
+  已验证（2026-12-19）：Claude 的 connector 对同一个授权服务器的两个资源（`/mcp`、`/mcp/planner`）都能添加和使用，不需要子域名。
 - **授权**：和 `/mcp` 一样走 OAuth（同一套授权服务器和登录），但用自己的 scope：
   - `planner:read`：所有读工具；
   - `planner:write`：待办和计划训练的写工具。
@@ -117,20 +118,27 @@
 
 | 组 | 工具 | 读/写 | 对应 REST | 说明 |
 |---|---|---|---|---|
-| 待办 | `planner_list_todos` | 读 | ListOpenTodos / ListPlannerEntries | 按日期范围列，默认只列未完成；可选含已完成、已取消 |
+| 待办 | `planner_list_todos` | 读 | ListOpenTodos | 列全部未完成的待办（含习惯待办）；已完成、已取消的用 `planner_list_todo_changes` 查 |
 | | `planner_get_todo` | 读 | GetTodo | |
 | | `planner_list_todo_changes` | 读 | ListTodoChanges | `updatedSince` 增量，给要同步结果的 agent |
 | | `planner_create_todo` | 写 | CreateTodo | 来源记为 `AGENT` |
 | | `planner_reschedule_todo` | 写 | UpdateTodo / PostponeTodo | 改日期；往后挪按"延期"记，延期次数照旧累计 |
-| | `planner_complete_todo` | 写 | UpdateTodo | 只在用户在会话里明确要求时才关；工具描述写明 app 待办主要由用户手动处理 |
+| | `planner_complete_todo` | 写 | UpdateTodo | 只在用户在会话里明确要求时才关；工具描述写明 app 待办主要由用户手动处理；**习惯待办拒绝**（完成它等于打卡） |
 | 习惯与打卡 | `planner_list_habits` | 读 | ListHabits | 当前版本的习惯和每周目标 |
 | | `planner_list_workouts` | 读 | ListWorkouts | 按日期、习惯、动作、`doc` 查训练记录，最新的在前。只返回带 workout 的打卡，只打勾的查不到（用 week progress）。**已先上线**，见 [ADR 0025](../adr/0025-planner-connector-list-workouts.md) |
-| 动作库 | `planner_list_exercises` | 读 | 新 | 按 `category`、`group`、`location`、`status` 过滤；返回不含 `agent_summary`，省上下文 |
-| | `planner_get_exercises` | 读 | 新 | 按 `doc` 批量取，含 `agent_summary`，一次最多 20 个 |
-| 规则 | `planner_get_conventions` | 读 | 新 | 按领域取排法规则 |
+| 动作库 | `planner_list_exercises` | 读 | ListExercises | 按 `category`、`group`、`location`、`status` 过滤；返回不含 `agent_summary`，省上下文 |
+| | `planner_get_exercises` | 读 | BatchGetExercises | 按 `doc` 批量取，含 `agent_summary`，一次最多 20 个 |
+| 规则 | `planner_get_conventions` | 读 | GetPlannerConventions | 按领域取排法规则 |
 | 计划训练 | `planner_set_planned_workout` | 写 | SetPlannedWorkout | 见下 |
 | 进度 | `planner_get_week_progress` | 读 | GetWeekProgress | 和知识库 MCP 上的同名工具同一份实现 |
 
+- **实现时的取舍**（2026-12-19）：
+  - **工具不带 `outputSchema`**：13 个工具的 `tools/list` 实测 12.4 KB，在 16 KB 之内；带上从 OpenAPI 生成的 output schema 放不下（ADR 0025）。每个工具的描述里写明返回什么。
+  - **"用户在 app 上排的计划，agent 不能覆盖"原先只是约定**：ADR 0022 只记录计划来源（`plannedWorkoutSource`），服务端没有拦。
+    现在 `SetPlannedWorkout` 加了 `strict` 参数，planner 工具永远带上它：计划来源是 `MANUAL` 的那天，agent 的写入被拒绝。bot 走的 REST 不带 `strict`，行为不变。
+  - **`dryRun` 和 `strict` 都在 REST 上**（`SetPlannedWorkoutRequest.dry_run` / `strict`）：响应带 `action`（create / set / replace / clear / none）、`previous`、`planned`、`problems`。
+    dry run 时能检查出来的拒绝原因放进 `problems`，不报错；正式写入报 400。
+  - 待办的读、改走手写请求：OpenAPI 生成器对 `{name=planner/todos/*}` 这类路径生成的路径不对，`GetTodo`、`UpdateTodo` 不在生成的接口表里。
 - **不给的**：打卡（`SetCheckIn`、`DeleteCheckIn`，打卡是 KPI，由本人或用户在会话里报给 bot 打）；
   删除、取消待办（用户自己到 app 里删）；改习惯；同步接口；备忘。
 - **计划训练先预览再确认**：

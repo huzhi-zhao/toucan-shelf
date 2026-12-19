@@ -8341,6 +8341,18 @@ components:
                     allOf:
                         - $ref: '#/components/schemas/Workout'
                     description: The whole plan; an empty one clears it.
+                dryRun:
+                    type: boolean
+                    description: |-
+                        Check the plan and report what would happen, without writing anything.
+                         Rules that would refuse the plan come back in problems instead of as an
+                         error.
+                strict:
+                    type: boolean
+                    description: |-
+                        Apply the stricter rules of the planner connector: every exercise links a
+                         guide (doc) that is in the exercise library and not marked "avoid", and a
+                         plan the user set in the app is not overwritten.
         SetPlannedWorkoutResponse:
             type: object
             properties:
@@ -8349,10 +8361,32 @@ components:
                         - $ref: '#/components/schemas/Todo'
                     description: |-
                         The habit todo, with its plan. Unset when clearing a plan on a day with no
-                         habit todo.
+                         habit todo, and on a dry run.
                 created:
                     type: boolean
                     description: Whether this call created the todo.
+                dryRun:
+                    type: boolean
+                    description: 'Whether this was a dry run: nothing was written.'
+                action:
+                    type: string
+                    description: |-
+                        What the call does or, on a dry run, would do: "create" (a new habit todo
+                         carrying the plan), "set" (a plan where there was none), "replace",
+                         "clear" or "none".
+                previous:
+                    allOf:
+                        - $ref: '#/components/schemas/Workout'
+                    description: The plan the day had before, unset when none.
+                planned:
+                    allOf:
+                        - $ref: '#/components/schemas/Workout'
+                    description: The plan after the call, unset when it clears or there is none.
+                problems:
+                    type: array
+                    items:
+                        type: string
+                    description: What would refuse the plan, on a dry run. Empty when it would be accepted.
         Shortcut:
             required:
                 - title

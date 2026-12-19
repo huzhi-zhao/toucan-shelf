@@ -277,11 +277,9 @@ func newMCPToolHandler(adapter *apiAdapter, operation *registeredOperation) sdkm
 // newMCPToolHandlerFor is newMCPToolHandler for an endpoint whose write tools need writeScope.
 func newMCPToolHandlerFor(adapter *apiAdapter, operation *registeredOperation, writeScope string) sdkmcp.ToolHandler {
 	return func(ctx context.Context, request *sdkmcp.CallToolRequest) (*sdkmcp.CallToolResult, error) {
-		arguments := map[string]any{}
-		if request.Params != nil && len(request.Params.Arguments) > 0 {
-			if err := json.Unmarshal(request.Params.Arguments, &arguments); err != nil {
-				return newToolErrorResult(errors.Wrap(err, "failed to decode MCP tool arguments").Error()), nil
-			}
+		arguments, err := decodeToolArguments(request)
+		if err != nil {
+			return newToolErrorResult(err.Error()), nil
 		}
 		if err := validateToolArguments(operation.InputSchema, arguments); err != nil {
 			return newToolErrorResult(err.Error()), nil
@@ -301,6 +299,17 @@ func newMCPToolHandlerFor(adapter *apiAdapter, operation *registeredOperation, w
 		}
 		return adapter.execute(ctx, operation.Operation, arguments, authorization, origin)
 	}
+}
+
+// decodeToolArguments reads a tool call's arguments object.
+func decodeToolArguments(request *sdkmcp.CallToolRequest) (map[string]any, error) {
+	arguments := map[string]any{}
+	if request.Params != nil && len(request.Params.Arguments) > 0 {
+		if err := json.Unmarshal(request.Params.Arguments, &arguments); err != nil {
+			return nil, errors.Wrap(err, "failed to decode MCP tool arguments")
+		}
+	}
+	return arguments, nil
 }
 
 // RegisterRoutes registers the streamable HTTP MCP endpoints: the knowledge base at /mcp and the planner at

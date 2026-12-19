@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -91,9 +92,11 @@ func TestEachEndpointListsItsOwnTools(t *testing.T) {
 	echoServer := newPlannerTestServer(t)
 
 	planner := toolNames(t, rpc(t, echoServer, "/mcp/planner", "planner-token", "tools/list"))
-	require.Contains(t, planner, "planner_get_conventions")
-	require.Contains(t, planner, "planner_get_week_progress")
-	require.Contains(t, planner, "planner_list_workouts")
+	require.ElementsMatch(t, []string{
+		"planner_get_conventions", "planner_get_week_progress", "planner_list_workouts", "planner_list_habits",
+		"planner_list_exercises", "planner_get_exercises", "planner_list_todos", "planner_list_todo_changes",
+		"planner_get_todo", "planner_create_todo", "planner_reschedule_todo", "planner_complete_todo", "planner_set_planned_workout",
+	}, planner)
 	for _, name := range planner {
 		require.True(t, strings.HasPrefix(name, "planner_"), name)
 	}
@@ -129,6 +132,10 @@ func TestPlannerListWorkoutsIsAReadToolWithItsLimitStated(t *testing.T) {
 	operation := service.planner.operationsByTool["planner_list_workouts"]
 	require.NotNil(t, operation)
 	require.Equal(t, http.MethodGet, operation.Method)
+	for name, registered := range service.planner.operationsByTool {
+		write := slices.Contains([]string{"planner_create_todo", "planner_reschedule_todo", "planner_complete_todo", "planner_set_planned_workout"}, name)
+		require.Equal(t, write, registered.Method != http.MethodGet, name)
+	}
 
 	recorder := rpc(t, newPlannerTestServer(t), "/mcp/planner", "planner-token", "tools/list")
 	var response struct {

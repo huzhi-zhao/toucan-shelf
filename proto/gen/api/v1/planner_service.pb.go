@@ -2432,7 +2432,15 @@ type SetPlannedWorkoutRequest struct {
 	// day on.
 	LocalDate string `protobuf:"bytes,3,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
 	// The whole plan; an empty one clears it.
-	Workout       *Workout `protobuf:"bytes,4,opt,name=workout,proto3" json:"workout,omitempty"`
+	Workout *Workout `protobuf:"bytes,4,opt,name=workout,proto3" json:"workout,omitempty"`
+	// Check the plan and report what would happen, without writing anything.
+	// Rules that would refuse the plan come back in problems instead of as an
+	// error.
+	DryRun bool `protobuf:"varint,5,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	// Apply the stricter rules of the planner connector: every exercise links a
+	// guide (doc) that is in the exercise library and not marked "avoid", and a
+	// plan the user set in the app is not overwritten.
+	Strict        bool `protobuf:"varint,6,opt,name=strict,proto3" json:"strict,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2495,13 +2503,39 @@ func (x *SetPlannedWorkoutRequest) GetWorkout() *Workout {
 	return nil
 }
 
+func (x *SetPlannedWorkoutRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+func (x *SetPlannedWorkoutRequest) GetStrict() bool {
+	if x != nil {
+		return x.Strict
+	}
+	return false
+}
+
 type SetPlannedWorkoutResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The habit todo, with its plan. Unset when clearing a plan on a day with no
-	// habit todo.
+	// habit todo, and on a dry run.
 	Todo *Todo `protobuf:"bytes,1,opt,name=todo,proto3" json:"todo,omitempty"`
 	// Whether this call created the todo.
-	Created       bool `protobuf:"varint,2,opt,name=created,proto3" json:"created,omitempty"`
+	Created bool `protobuf:"varint,2,opt,name=created,proto3" json:"created,omitempty"`
+	// Whether this was a dry run: nothing was written.
+	DryRun bool `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	// What the call does or, on a dry run, would do: "create" (a new habit todo
+	// carrying the plan), "set" (a plan where there was none), "replace",
+	// "clear" or "none".
+	Action string `protobuf:"bytes,4,opt,name=action,proto3" json:"action,omitempty"`
+	// The plan the day had before, unset when none.
+	Previous *Workout `protobuf:"bytes,5,opt,name=previous,proto3" json:"previous,omitempty"`
+	// The plan after the call, unset when it clears or there is none.
+	Planned *Workout `protobuf:"bytes,6,opt,name=planned,proto3" json:"planned,omitempty"`
+	// What would refuse the plan, on a dry run. Empty when it would be accepted.
+	Problems      []string `protobuf:"bytes,7,rep,name=problems,proto3" json:"problems,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2548,6 +2582,41 @@ func (x *SetPlannedWorkoutResponse) GetCreated() bool {
 		return x.Created
 	}
 	return false
+}
+
+func (x *SetPlannedWorkoutResponse) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+func (x *SetPlannedWorkoutResponse) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *SetPlannedWorkoutResponse) GetPrevious() *Workout {
+	if x != nil {
+		return x.Previous
+	}
+	return nil
+}
+
+func (x *SetPlannedWorkoutResponse) GetPlanned() *Workout {
+	if x != nil {
+		return x.Planned
+	}
+	return nil
+}
+
+func (x *SetPlannedWorkoutResponse) GetProblems() []string {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
 }
 
 type DeleteTodoRequest struct {
@@ -4757,16 +4826,23 @@ const file_api_v1_planner_service_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\x02R\x04name\x12\x17\n" +
 	"\x04date\x18\x02 \x01(\tB\x03\xe0A\x02R\x04date\x12\"\n" +
 	"\n" +
-	"local_date\x18\x03 \x01(\tB\x03\xe0A\x02R\tlocalDate\"\xa8\x01\n" +
+	"local_date\x18\x03 \x01(\tB\x03\xe0A\x02R\tlocalDate\"\xe3\x01\n" +
 	"\x18SetPlannedWorkoutRequest\x12\x19\n" +
 	"\x05habit\x18\x01 \x01(\tB\x03\xe0A\x02R\x05habit\x12\x17\n" +
 	"\x04date\x18\x02 \x01(\tB\x03\xe0A\x02R\x04date\x12\"\n" +
 	"\n" +
 	"local_date\x18\x03 \x01(\tB\x03\xe0A\x02R\tlocalDate\x124\n" +
-	"\aworkout\x18\x04 \x01(\v2\x15.memos.api.v1.WorkoutB\x03\xe0A\x01R\aworkout\"]\n" +
+	"\aworkout\x18\x04 \x01(\v2\x15.memos.api.v1.WorkoutB\x03\xe0A\x01R\aworkout\x12\x1c\n" +
+	"\adry_run\x18\x05 \x01(\bB\x03\xe0A\x01R\x06dryRun\x12\x1b\n" +
+	"\x06strict\x18\x06 \x01(\bB\x03\xe0A\x01R\x06strict\"\x8e\x02\n" +
 	"\x19SetPlannedWorkoutResponse\x12&\n" +
 	"\x04todo\x18\x01 \x01(\v2\x12.memos.api.v1.TodoR\x04todo\x12\x18\n" +
-	"\acreated\x18\x02 \x01(\bR\acreated\",\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\x12\x17\n" +
+	"\adry_run\x18\x03 \x01(\bR\x06dryRun\x12\x16\n" +
+	"\x06action\x18\x04 \x01(\tR\x06action\x121\n" +
+	"\bprevious\x18\x05 \x01(\v2\x15.memos.api.v1.WorkoutR\bprevious\x12/\n" +
+	"\aplanned\x18\x06 \x01(\v2\x15.memos.api.v1.WorkoutR\aplanned\x12\x1a\n" +
+	"\bproblems\x18\a \x03(\tR\bproblems\",\n" +
 	"\x11DeleteTodoRequest\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\x02R\x04name\"0\n" +
 	"\x15GetPlannerNoteRequest\x12\x17\n" +
@@ -5090,107 +5166,109 @@ var file_api_v1_planner_service_proto_depIdxs = []int32{
 	72,  // 37: memos.api.v1.UpdateTodoRequest.update_mask:type_name -> google.protobuf.FieldMask
 	8,   // 38: memos.api.v1.SetPlannedWorkoutRequest.workout:type_name -> memos.api.v1.Workout
 	10,  // 39: memos.api.v1.SetPlannedWorkoutResponse.todo:type_name -> memos.api.v1.Todo
-	11,  // 40: memos.api.v1.CreatePlannerNoteRequest.note:type_name -> memos.api.v1.PlannerNote
-	11,  // 41: memos.api.v1.UpdatePlannerNoteRequest.note:type_name -> memos.api.v1.PlannerNote
-	72,  // 42: memos.api.v1.UpdatePlannerNoteRequest.update_mask:type_name -> google.protobuf.FieldMask
-	4,   // 43: memos.api.v1.ImportPlannerRequest.habits:type_name -> memos.api.v1.Habit
-	46,  // 44: memos.api.v1.ImportPlannerRequest.check_ins:type_name -> memos.api.v1.ImportCheckIn
-	47,  // 45: memos.api.v1.ImportPlannerRequest.todos:type_name -> memos.api.v1.ImportTodo
-	11,  // 46: memos.api.v1.ImportPlannerRequest.notes:type_name -> memos.api.v1.PlannerNote
-	10,  // 47: memos.api.v1.ImportTodo.todo:type_name -> memos.api.v1.Todo
-	49,  // 48: memos.api.v1.UpdatePlannerSettingsRequest.settings:type_name -> memos.api.v1.PlannerSettings
-	54,  // 49: memos.api.v1.GetWeekProgressResponse.weeks:type_name -> memos.api.v1.WeekProgress
-	55,  // 50: memos.api.v1.WeekProgress.plan:type_name -> memos.api.v1.WeekPlan
-	57,  // 51: memos.api.v1.WeekProgress.habits:type_name -> memos.api.v1.WeekHabitProgress
-	60,  // 52: memos.api.v1.WeekProgress.habit_todos:type_name -> memos.api.v1.WeekHabitTodo
-	59,  // 53: memos.api.v1.WeekProgress.notes:type_name -> memos.api.v1.WeekNote
-	56,  // 54: memos.api.v1.WeekPlan.documents:type_name -> memos.api.v1.WeekPlanDocument
-	58,  // 55: memos.api.v1.WeekHabitProgress.check_ins:type_name -> memos.api.v1.WeekCheckIn
-	0,   // 56: memos.api.v1.WeekCheckIn.source:type_name -> memos.api.v1.CheckIn.Source
-	8,   // 57: memos.api.v1.WeekCheckIn.workout:type_name -> memos.api.v1.Workout
-	3,   // 58: memos.api.v1.WeekHabitTodo.state:type_name -> memos.api.v1.WeekHabitTodo.State
-	2,   // 59: memos.api.v1.WeekHabitTodo.source:type_name -> memos.api.v1.Todo.Source
-	8,   // 60: memos.api.v1.WeekHabitTodo.planned_workout:type_name -> memos.api.v1.Workout
-	2,   // 61: memos.api.v1.WeekHabitTodo.planned_workout_source:type_name -> memos.api.v1.Todo.Source
-	71,  // 62: memos.api.v1.LibraryExercise.sync_time:type_name -> google.protobuf.Timestamp
-	71,  // 63: memos.api.v1.PlannerConventions.sync_time:type_name -> google.protobuf.Timestamp
-	61,  // 64: memos.api.v1.SyncPlannerLibraryRequest.exercises:type_name -> memos.api.v1.LibraryExercise
-	62,  // 65: memos.api.v1.SyncPlannerLibraryRequest.conventions:type_name -> memos.api.v1.PlannerConventions
-	65,  // 66: memos.api.v1.SyncPlannerLibraryResponse.created:type_name -> memos.api.v1.LibraryExerciseRef
-	65,  // 67: memos.api.v1.SyncPlannerLibraryResponse.updated:type_name -> memos.api.v1.LibraryExerciseRef
-	65,  // 68: memos.api.v1.SyncPlannerLibraryResponse.deleted:type_name -> memos.api.v1.LibraryExerciseRef
-	61,  // 69: memos.api.v1.ListExercisesResponse.exercises:type_name -> memos.api.v1.LibraryExercise
-	71,  // 70: memos.api.v1.ListExercisesResponse.last_sync_time:type_name -> google.protobuf.Timestamp
-	61,  // 71: memos.api.v1.BatchGetExercisesResponse.exercises:type_name -> memos.api.v1.LibraryExercise
-	12,  // 72: memos.api.v1.PlannerService.ListHabits:input_type -> memos.api.v1.ListHabitsRequest
-	19,  // 73: memos.api.v1.PlannerService.CreateHabit:input_type -> memos.api.v1.CreateHabitRequest
-	20,  // 74: memos.api.v1.PlannerService.UpdateHabit:input_type -> memos.api.v1.UpdateHabitRequest
-	13,  // 75: memos.api.v1.PlannerService.ListHabitVersions:input_type -> memos.api.v1.ListHabitVersionsRequest
-	15,  // 76: memos.api.v1.PlannerService.UpdateHabitDraft:input_type -> memos.api.v1.UpdateHabitDraftRequest
-	16,  // 77: memos.api.v1.PlannerService.DeleteHabitDraft:input_type -> memos.api.v1.DeleteHabitDraftRequest
-	17,  // 78: memos.api.v1.PlannerService.EnableHabitDraft:input_type -> memos.api.v1.EnableHabitDraftRequest
-	21,  // 79: memos.api.v1.PlannerService.ListPlannerEntries:input_type -> memos.api.v1.ListPlannerEntriesRequest
-	52,  // 80: memos.api.v1.PlannerService.GetWeekProgress:input_type -> memos.api.v1.GetWeekProgressRequest
-	63,  // 81: memos.api.v1.PlannerService.SyncPlannerLibrary:input_type -> memos.api.v1.SyncPlannerLibraryRequest
-	66,  // 82: memos.api.v1.PlannerService.ListExercises:input_type -> memos.api.v1.ListExercisesRequest
-	68,  // 83: memos.api.v1.PlannerService.BatchGetExercises:input_type -> memos.api.v1.BatchGetExercisesRequest
-	70,  // 84: memos.api.v1.PlannerService.GetPlannerConventions:input_type -> memos.api.v1.GetPlannerConventionsRequest
-	23,  // 85: memos.api.v1.PlannerService.ListOpenTodos:input_type -> memos.api.v1.ListOpenTodosRequest
-	25,  // 86: memos.api.v1.PlannerService.ListTodoChanges:input_type -> memos.api.v1.ListTodoChangesRequest
-	28,  // 87: memos.api.v1.PlannerService.ListTodoTags:input_type -> memos.api.v1.ListTodoTagsRequest
-	30,  // 88: memos.api.v1.PlannerService.SetCheckIn:input_type -> memos.api.v1.SetCheckInRequest
-	31,  // 89: memos.api.v1.PlannerService.DeleteCheckIn:input_type -> memos.api.v1.DeleteCheckInRequest
-	32,  // 90: memos.api.v1.PlannerService.ListWorkouts:input_type -> memos.api.v1.ListWorkoutsRequest
-	34,  // 91: memos.api.v1.PlannerService.GetTodo:input_type -> memos.api.v1.GetTodoRequest
-	35,  // 92: memos.api.v1.PlannerService.CreateTodo:input_type -> memos.api.v1.CreateTodoRequest
-	36,  // 93: memos.api.v1.PlannerService.UpdateTodo:input_type -> memos.api.v1.UpdateTodoRequest
-	37,  // 94: memos.api.v1.PlannerService.PostponeTodo:input_type -> memos.api.v1.PostponeTodoRequest
-	38,  // 95: memos.api.v1.PlannerService.SetPlannedWorkout:input_type -> memos.api.v1.SetPlannedWorkoutRequest
-	40,  // 96: memos.api.v1.PlannerService.DeleteTodo:input_type -> memos.api.v1.DeleteTodoRequest
-	41,  // 97: memos.api.v1.PlannerService.GetPlannerNote:input_type -> memos.api.v1.GetPlannerNoteRequest
-	42,  // 98: memos.api.v1.PlannerService.CreatePlannerNote:input_type -> memos.api.v1.CreatePlannerNoteRequest
-	43,  // 99: memos.api.v1.PlannerService.UpdatePlannerNote:input_type -> memos.api.v1.UpdatePlannerNoteRequest
-	44,  // 100: memos.api.v1.PlannerService.DeletePlannerNote:input_type -> memos.api.v1.DeletePlannerNoteRequest
-	50,  // 101: memos.api.v1.PlannerService.GetPlannerSettings:input_type -> memos.api.v1.GetPlannerSettingsRequest
-	51,  // 102: memos.api.v1.PlannerService.UpdatePlannerSettings:input_type -> memos.api.v1.UpdatePlannerSettingsRequest
-	45,  // 103: memos.api.v1.PlannerService.ImportPlanner:input_type -> memos.api.v1.ImportPlannerRequest
-	18,  // 104: memos.api.v1.PlannerService.ListHabits:output_type -> memos.api.v1.ListHabitsResponse
-	4,   // 105: memos.api.v1.PlannerService.CreateHabit:output_type -> memos.api.v1.Habit
-	4,   // 106: memos.api.v1.PlannerService.UpdateHabit:output_type -> memos.api.v1.Habit
-	14,  // 107: memos.api.v1.PlannerService.ListHabitVersions:output_type -> memos.api.v1.ListHabitVersionsResponse
-	5,   // 108: memos.api.v1.PlannerService.UpdateHabitDraft:output_type -> memos.api.v1.HabitVersion
-	73,  // 109: memos.api.v1.PlannerService.DeleteHabitDraft:output_type -> google.protobuf.Empty
-	5,   // 110: memos.api.v1.PlannerService.EnableHabitDraft:output_type -> memos.api.v1.HabitVersion
-	22,  // 111: memos.api.v1.PlannerService.ListPlannerEntries:output_type -> memos.api.v1.ListPlannerEntriesResponse
-	53,  // 112: memos.api.v1.PlannerService.GetWeekProgress:output_type -> memos.api.v1.GetWeekProgressResponse
-	64,  // 113: memos.api.v1.PlannerService.SyncPlannerLibrary:output_type -> memos.api.v1.SyncPlannerLibraryResponse
-	67,  // 114: memos.api.v1.PlannerService.ListExercises:output_type -> memos.api.v1.ListExercisesResponse
-	69,  // 115: memos.api.v1.PlannerService.BatchGetExercises:output_type -> memos.api.v1.BatchGetExercisesResponse
-	62,  // 116: memos.api.v1.PlannerService.GetPlannerConventions:output_type -> memos.api.v1.PlannerConventions
-	24,  // 117: memos.api.v1.PlannerService.ListOpenTodos:output_type -> memos.api.v1.ListOpenTodosResponse
-	26,  // 118: memos.api.v1.PlannerService.ListTodoChanges:output_type -> memos.api.v1.ListTodoChangesResponse
-	29,  // 119: memos.api.v1.PlannerService.ListTodoTags:output_type -> memos.api.v1.ListTodoTagsResponse
-	7,   // 120: memos.api.v1.PlannerService.SetCheckIn:output_type -> memos.api.v1.CheckIn
-	73,  // 121: memos.api.v1.PlannerService.DeleteCheckIn:output_type -> google.protobuf.Empty
-	33,  // 122: memos.api.v1.PlannerService.ListWorkouts:output_type -> memos.api.v1.ListWorkoutsResponse
-	10,  // 123: memos.api.v1.PlannerService.GetTodo:output_type -> memos.api.v1.Todo
-	10,  // 124: memos.api.v1.PlannerService.CreateTodo:output_type -> memos.api.v1.Todo
-	10,  // 125: memos.api.v1.PlannerService.UpdateTodo:output_type -> memos.api.v1.Todo
-	10,  // 126: memos.api.v1.PlannerService.PostponeTodo:output_type -> memos.api.v1.Todo
-	39,  // 127: memos.api.v1.PlannerService.SetPlannedWorkout:output_type -> memos.api.v1.SetPlannedWorkoutResponse
-	73,  // 128: memos.api.v1.PlannerService.DeleteTodo:output_type -> google.protobuf.Empty
-	11,  // 129: memos.api.v1.PlannerService.GetPlannerNote:output_type -> memos.api.v1.PlannerNote
-	11,  // 130: memos.api.v1.PlannerService.CreatePlannerNote:output_type -> memos.api.v1.PlannerNote
-	11,  // 131: memos.api.v1.PlannerService.UpdatePlannerNote:output_type -> memos.api.v1.PlannerNote
-	73,  // 132: memos.api.v1.PlannerService.DeletePlannerNote:output_type -> google.protobuf.Empty
-	49,  // 133: memos.api.v1.PlannerService.GetPlannerSettings:output_type -> memos.api.v1.PlannerSettings
-	49,  // 134: memos.api.v1.PlannerService.UpdatePlannerSettings:output_type -> memos.api.v1.PlannerSettings
-	48,  // 135: memos.api.v1.PlannerService.ImportPlanner:output_type -> memos.api.v1.ImportPlannerResponse
-	104, // [104:136] is the sub-list for method output_type
-	72,  // [72:104] is the sub-list for method input_type
-	72,  // [72:72] is the sub-list for extension type_name
-	72,  // [72:72] is the sub-list for extension extendee
-	0,   // [0:72] is the sub-list for field type_name
+	8,   // 40: memos.api.v1.SetPlannedWorkoutResponse.previous:type_name -> memos.api.v1.Workout
+	8,   // 41: memos.api.v1.SetPlannedWorkoutResponse.planned:type_name -> memos.api.v1.Workout
+	11,  // 42: memos.api.v1.CreatePlannerNoteRequest.note:type_name -> memos.api.v1.PlannerNote
+	11,  // 43: memos.api.v1.UpdatePlannerNoteRequest.note:type_name -> memos.api.v1.PlannerNote
+	72,  // 44: memos.api.v1.UpdatePlannerNoteRequest.update_mask:type_name -> google.protobuf.FieldMask
+	4,   // 45: memos.api.v1.ImportPlannerRequest.habits:type_name -> memos.api.v1.Habit
+	46,  // 46: memos.api.v1.ImportPlannerRequest.check_ins:type_name -> memos.api.v1.ImportCheckIn
+	47,  // 47: memos.api.v1.ImportPlannerRequest.todos:type_name -> memos.api.v1.ImportTodo
+	11,  // 48: memos.api.v1.ImportPlannerRequest.notes:type_name -> memos.api.v1.PlannerNote
+	10,  // 49: memos.api.v1.ImportTodo.todo:type_name -> memos.api.v1.Todo
+	49,  // 50: memos.api.v1.UpdatePlannerSettingsRequest.settings:type_name -> memos.api.v1.PlannerSettings
+	54,  // 51: memos.api.v1.GetWeekProgressResponse.weeks:type_name -> memos.api.v1.WeekProgress
+	55,  // 52: memos.api.v1.WeekProgress.plan:type_name -> memos.api.v1.WeekPlan
+	57,  // 53: memos.api.v1.WeekProgress.habits:type_name -> memos.api.v1.WeekHabitProgress
+	60,  // 54: memos.api.v1.WeekProgress.habit_todos:type_name -> memos.api.v1.WeekHabitTodo
+	59,  // 55: memos.api.v1.WeekProgress.notes:type_name -> memos.api.v1.WeekNote
+	56,  // 56: memos.api.v1.WeekPlan.documents:type_name -> memos.api.v1.WeekPlanDocument
+	58,  // 57: memos.api.v1.WeekHabitProgress.check_ins:type_name -> memos.api.v1.WeekCheckIn
+	0,   // 58: memos.api.v1.WeekCheckIn.source:type_name -> memos.api.v1.CheckIn.Source
+	8,   // 59: memos.api.v1.WeekCheckIn.workout:type_name -> memos.api.v1.Workout
+	3,   // 60: memos.api.v1.WeekHabitTodo.state:type_name -> memos.api.v1.WeekHabitTodo.State
+	2,   // 61: memos.api.v1.WeekHabitTodo.source:type_name -> memos.api.v1.Todo.Source
+	8,   // 62: memos.api.v1.WeekHabitTodo.planned_workout:type_name -> memos.api.v1.Workout
+	2,   // 63: memos.api.v1.WeekHabitTodo.planned_workout_source:type_name -> memos.api.v1.Todo.Source
+	71,  // 64: memos.api.v1.LibraryExercise.sync_time:type_name -> google.protobuf.Timestamp
+	71,  // 65: memos.api.v1.PlannerConventions.sync_time:type_name -> google.protobuf.Timestamp
+	61,  // 66: memos.api.v1.SyncPlannerLibraryRequest.exercises:type_name -> memos.api.v1.LibraryExercise
+	62,  // 67: memos.api.v1.SyncPlannerLibraryRequest.conventions:type_name -> memos.api.v1.PlannerConventions
+	65,  // 68: memos.api.v1.SyncPlannerLibraryResponse.created:type_name -> memos.api.v1.LibraryExerciseRef
+	65,  // 69: memos.api.v1.SyncPlannerLibraryResponse.updated:type_name -> memos.api.v1.LibraryExerciseRef
+	65,  // 70: memos.api.v1.SyncPlannerLibraryResponse.deleted:type_name -> memos.api.v1.LibraryExerciseRef
+	61,  // 71: memos.api.v1.ListExercisesResponse.exercises:type_name -> memos.api.v1.LibraryExercise
+	71,  // 72: memos.api.v1.ListExercisesResponse.last_sync_time:type_name -> google.protobuf.Timestamp
+	61,  // 73: memos.api.v1.BatchGetExercisesResponse.exercises:type_name -> memos.api.v1.LibraryExercise
+	12,  // 74: memos.api.v1.PlannerService.ListHabits:input_type -> memos.api.v1.ListHabitsRequest
+	19,  // 75: memos.api.v1.PlannerService.CreateHabit:input_type -> memos.api.v1.CreateHabitRequest
+	20,  // 76: memos.api.v1.PlannerService.UpdateHabit:input_type -> memos.api.v1.UpdateHabitRequest
+	13,  // 77: memos.api.v1.PlannerService.ListHabitVersions:input_type -> memos.api.v1.ListHabitVersionsRequest
+	15,  // 78: memos.api.v1.PlannerService.UpdateHabitDraft:input_type -> memos.api.v1.UpdateHabitDraftRequest
+	16,  // 79: memos.api.v1.PlannerService.DeleteHabitDraft:input_type -> memos.api.v1.DeleteHabitDraftRequest
+	17,  // 80: memos.api.v1.PlannerService.EnableHabitDraft:input_type -> memos.api.v1.EnableHabitDraftRequest
+	21,  // 81: memos.api.v1.PlannerService.ListPlannerEntries:input_type -> memos.api.v1.ListPlannerEntriesRequest
+	52,  // 82: memos.api.v1.PlannerService.GetWeekProgress:input_type -> memos.api.v1.GetWeekProgressRequest
+	63,  // 83: memos.api.v1.PlannerService.SyncPlannerLibrary:input_type -> memos.api.v1.SyncPlannerLibraryRequest
+	66,  // 84: memos.api.v1.PlannerService.ListExercises:input_type -> memos.api.v1.ListExercisesRequest
+	68,  // 85: memos.api.v1.PlannerService.BatchGetExercises:input_type -> memos.api.v1.BatchGetExercisesRequest
+	70,  // 86: memos.api.v1.PlannerService.GetPlannerConventions:input_type -> memos.api.v1.GetPlannerConventionsRequest
+	23,  // 87: memos.api.v1.PlannerService.ListOpenTodos:input_type -> memos.api.v1.ListOpenTodosRequest
+	25,  // 88: memos.api.v1.PlannerService.ListTodoChanges:input_type -> memos.api.v1.ListTodoChangesRequest
+	28,  // 89: memos.api.v1.PlannerService.ListTodoTags:input_type -> memos.api.v1.ListTodoTagsRequest
+	30,  // 90: memos.api.v1.PlannerService.SetCheckIn:input_type -> memos.api.v1.SetCheckInRequest
+	31,  // 91: memos.api.v1.PlannerService.DeleteCheckIn:input_type -> memos.api.v1.DeleteCheckInRequest
+	32,  // 92: memos.api.v1.PlannerService.ListWorkouts:input_type -> memos.api.v1.ListWorkoutsRequest
+	34,  // 93: memos.api.v1.PlannerService.GetTodo:input_type -> memos.api.v1.GetTodoRequest
+	35,  // 94: memos.api.v1.PlannerService.CreateTodo:input_type -> memos.api.v1.CreateTodoRequest
+	36,  // 95: memos.api.v1.PlannerService.UpdateTodo:input_type -> memos.api.v1.UpdateTodoRequest
+	37,  // 96: memos.api.v1.PlannerService.PostponeTodo:input_type -> memos.api.v1.PostponeTodoRequest
+	38,  // 97: memos.api.v1.PlannerService.SetPlannedWorkout:input_type -> memos.api.v1.SetPlannedWorkoutRequest
+	40,  // 98: memos.api.v1.PlannerService.DeleteTodo:input_type -> memos.api.v1.DeleteTodoRequest
+	41,  // 99: memos.api.v1.PlannerService.GetPlannerNote:input_type -> memos.api.v1.GetPlannerNoteRequest
+	42,  // 100: memos.api.v1.PlannerService.CreatePlannerNote:input_type -> memos.api.v1.CreatePlannerNoteRequest
+	43,  // 101: memos.api.v1.PlannerService.UpdatePlannerNote:input_type -> memos.api.v1.UpdatePlannerNoteRequest
+	44,  // 102: memos.api.v1.PlannerService.DeletePlannerNote:input_type -> memos.api.v1.DeletePlannerNoteRequest
+	50,  // 103: memos.api.v1.PlannerService.GetPlannerSettings:input_type -> memos.api.v1.GetPlannerSettingsRequest
+	51,  // 104: memos.api.v1.PlannerService.UpdatePlannerSettings:input_type -> memos.api.v1.UpdatePlannerSettingsRequest
+	45,  // 105: memos.api.v1.PlannerService.ImportPlanner:input_type -> memos.api.v1.ImportPlannerRequest
+	18,  // 106: memos.api.v1.PlannerService.ListHabits:output_type -> memos.api.v1.ListHabitsResponse
+	4,   // 107: memos.api.v1.PlannerService.CreateHabit:output_type -> memos.api.v1.Habit
+	4,   // 108: memos.api.v1.PlannerService.UpdateHabit:output_type -> memos.api.v1.Habit
+	14,  // 109: memos.api.v1.PlannerService.ListHabitVersions:output_type -> memos.api.v1.ListHabitVersionsResponse
+	5,   // 110: memos.api.v1.PlannerService.UpdateHabitDraft:output_type -> memos.api.v1.HabitVersion
+	73,  // 111: memos.api.v1.PlannerService.DeleteHabitDraft:output_type -> google.protobuf.Empty
+	5,   // 112: memos.api.v1.PlannerService.EnableHabitDraft:output_type -> memos.api.v1.HabitVersion
+	22,  // 113: memos.api.v1.PlannerService.ListPlannerEntries:output_type -> memos.api.v1.ListPlannerEntriesResponse
+	53,  // 114: memos.api.v1.PlannerService.GetWeekProgress:output_type -> memos.api.v1.GetWeekProgressResponse
+	64,  // 115: memos.api.v1.PlannerService.SyncPlannerLibrary:output_type -> memos.api.v1.SyncPlannerLibraryResponse
+	67,  // 116: memos.api.v1.PlannerService.ListExercises:output_type -> memos.api.v1.ListExercisesResponse
+	69,  // 117: memos.api.v1.PlannerService.BatchGetExercises:output_type -> memos.api.v1.BatchGetExercisesResponse
+	62,  // 118: memos.api.v1.PlannerService.GetPlannerConventions:output_type -> memos.api.v1.PlannerConventions
+	24,  // 119: memos.api.v1.PlannerService.ListOpenTodos:output_type -> memos.api.v1.ListOpenTodosResponse
+	26,  // 120: memos.api.v1.PlannerService.ListTodoChanges:output_type -> memos.api.v1.ListTodoChangesResponse
+	29,  // 121: memos.api.v1.PlannerService.ListTodoTags:output_type -> memos.api.v1.ListTodoTagsResponse
+	7,   // 122: memos.api.v1.PlannerService.SetCheckIn:output_type -> memos.api.v1.CheckIn
+	73,  // 123: memos.api.v1.PlannerService.DeleteCheckIn:output_type -> google.protobuf.Empty
+	33,  // 124: memos.api.v1.PlannerService.ListWorkouts:output_type -> memos.api.v1.ListWorkoutsResponse
+	10,  // 125: memos.api.v1.PlannerService.GetTodo:output_type -> memos.api.v1.Todo
+	10,  // 126: memos.api.v1.PlannerService.CreateTodo:output_type -> memos.api.v1.Todo
+	10,  // 127: memos.api.v1.PlannerService.UpdateTodo:output_type -> memos.api.v1.Todo
+	10,  // 128: memos.api.v1.PlannerService.PostponeTodo:output_type -> memos.api.v1.Todo
+	39,  // 129: memos.api.v1.PlannerService.SetPlannedWorkout:output_type -> memos.api.v1.SetPlannedWorkoutResponse
+	73,  // 130: memos.api.v1.PlannerService.DeleteTodo:output_type -> google.protobuf.Empty
+	11,  // 131: memos.api.v1.PlannerService.GetPlannerNote:output_type -> memos.api.v1.PlannerNote
+	11,  // 132: memos.api.v1.PlannerService.CreatePlannerNote:output_type -> memos.api.v1.PlannerNote
+	11,  // 133: memos.api.v1.PlannerService.UpdatePlannerNote:output_type -> memos.api.v1.PlannerNote
+	73,  // 134: memos.api.v1.PlannerService.DeletePlannerNote:output_type -> google.protobuf.Empty
+	49,  // 135: memos.api.v1.PlannerService.GetPlannerSettings:output_type -> memos.api.v1.PlannerSettings
+	49,  // 136: memos.api.v1.PlannerService.UpdatePlannerSettings:output_type -> memos.api.v1.PlannerSettings
+	48,  // 137: memos.api.v1.PlannerService.ImportPlanner:output_type -> memos.api.v1.ImportPlannerResponse
+	106, // [106:138] is the sub-list for method output_type
+	74,  // [74:106] is the sub-list for method input_type
+	74,  // [74:74] is the sub-list for extension type_name
+	74,  // [74:74] is the sub-list for extension extendee
+	0,   // [0:74] is the sub-list for field type_name
 }
 
 func init() { file_api_v1_planner_service_proto_init() }
