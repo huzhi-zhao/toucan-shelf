@@ -122,3 +122,6 @@
 - [planner-and-check-in.md](planner-and-check-in.md)
   —— 计划与打卡工具（二期，已开发）：打卡 / 待办 / 备忘三种记录，日历加待办清单，
   手机端 PWA、个人数据独立成表，从 calendar 块迁移；项目成败的关键指标
+- [planner-agent-connector.md](planner-agent-connector.md)
+  —— Planner 独立 MCP connector 与动作库（未开发）：知识库单向同步动作库和排法规则进 app，
+  外部 agent 只连 planner connector 就能查动作、排计划、维护待办
