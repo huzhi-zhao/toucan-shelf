@@ -171,6 +171,24 @@ type MCPService struct {
 
 	operationsByTool map[string]*registeredOperation
 	handler          http.Handler
+
+	// planner is the separate planner endpoint (/mcp/planner): its own tools, its own scopes.
+	planner *endpoint
+}
+
+// endpoint is one MCP endpoint: the path it is served at, its tools and its streamable HTTP handler.
+type endpoint struct {
+	path             string
+	operationsByTool map[string]*registeredOperation
+	handler          http.Handler
+}
+
+// ResourceAuthorizer is an Authorizer that can also guard further MCP endpoints, each a resource of its own
+// (an access token is bound to one resource). The planner endpoint needs it.
+type ResourceAuthorizer interface {
+	Authorizer
+	AuthorizeResourceRequest(request *http.Request, resourcePath string) (authorization string, scope string, err error)
+	ResourceMetadataURLFor(request *http.Request, resourcePath string) string
 }
 
 // NewMCPService creates an MCP service backed by the in-process API routes.
@@ -209,7 +227,24 @@ func NewMCPService(profile *profile.Profile, echoServer *echo.Echo, authorizer A
 		server.AddTool(tool, newMCPToolHandler(adapter, operation))
 	}
 
-	handler := sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server {
+	planner, err := newPlannerEndpoint(registry, adapter, version)
+	if err != nil {
+		return nil, err
+	}
+
+	handler := newStreamableHandler(server)
+
+	return &MCPService{
+		profile:          profile,
+		authorizer:       authorizer,
+		operationsByTool: operationsByTool,
+		handler:          handler,
+		planner:          planner,
+	}, nil
+}
+
+func newStreamableHandler(server *sdkmcp.Server) http.Handler {
+	return sdkmcp.NewStreamableHTTPHandler(func(*http.Request) *sdkmcp.Server {
 		return server
 	}, &sdkmcp.StreamableHTTPOptions{
 		Stateless:    true,
@@ -222,13 +257,6 @@ func NewMCPService(profile *profile.Profile, echoServer *echo.Echo, authorizer A
 		// CSRF / DNS-rebinding protection instead.
 		DisableLocalhostProtection: true,
 	})
-
-	return &MCPService{
-		profile:          profile,
-		authorizer:       authorizer,
-		operationsByTool: operationsByTool,
-		handler:          handler,
-	}, nil
 }
 
 func loadMCPServiceOpenAPISpec() (*openAPISpec, error) {
@@ -243,6 +271,11 @@ func loadMCPServiceOpenAPISpec() (*openAPISpec, error) {
 }
 
 func newMCPToolHandler(adapter *apiAdapter, operation *registeredOperation) sdkmcp.ToolHandler {
+	return newMCPToolHandlerFor(adapter, operation, auth.MCPScopeWrite)
+}
+
+// newMCPToolHandlerFor is newMCPToolHandler for an endpoint whose write tools need writeScope.
+func newMCPToolHandlerFor(adapter *apiAdapter, operation *registeredOperation, writeScope string) sdkmcp.ToolHandler {
 	return func(ctx context.Context, request *sdkmcp.CallToolRequest) (*sdkmcp.CallToolResult, error) {
 		arguments := map[string]any{}
 		if request.Params != nil && len(request.Params.Arguments) > 0 {
@@ -263,16 +296,23 @@ func newMCPToolHandler(adapter *apiAdapter, operation *registeredOperation) sdkm
 		// A scope is only present on OAuth-authenticated sessions; a personal
 		// access token carries the whole account and is left unrestricted, as
 		// it always has been.
-		if scope != "" && operation.Method != http.MethodGet && !hasScope(scope, auth.MCPScopeWrite) {
-			return newToolErrorResult("this connection was not granted the " + auth.MCPScopeWrite + " scope"), nil
+		if scope != "" && operation.Method != http.MethodGet && !hasScope(scope, writeScope) {
+			return newToolErrorResult("this connection was not granted the " + writeScope + " scope"), nil
 		}
 		return adapter.execute(ctx, operation.Operation, arguments, authorization, origin)
 	}
 }
 
-// RegisterRoutes registers the streamable HTTP MCP endpoint.
+// RegisterRoutes registers the streamable HTTP MCP endpoints: the knowledge base at /mcp and the planner at
+// /mcp/planner.
 func (s *MCPService) RegisterRoutes(echoServer *echo.Echo) {
-	echoServer.Any("/mcp", func(c *echo.Context) error {
+	echoServer.Any("/mcp", s.serve("/mcp", s.handler))
+	echoServer.Any(plannerEndpointPath, s.serve(plannerEndpointPath, s.planner.handler))
+}
+
+// serve is the route of one endpoint: the origin check, then authorization of the resource at path.
+func (s *MCPService) serve(path string, handler http.Handler) echo.HandlerFunc {
+	return func(c *echo.Context) error {
 		request := c.Request()
 		if !isAllowedMCPOrigin(request.Host, request.Header.Get("Origin"), s.profile) {
 			return c.NoContent(http.StatusForbidden)
@@ -287,13 +327,26 @@ func (s *MCPService) RegisterRoutes(echoServer *echo.Echo) {
 			// Never let a client smuggle its own scope grant in.
 			request.Header.Del(scopeHeader)
 
-			authorization, scope, err := s.authorizer.AuthorizeMCPRequest(request)
+			authorize := s.authorizer.AuthorizeMCPRequest
+			metadataURL := s.authorizer.ResourceMetadataURL
+			if path != "/mcp" {
+				resources, ok := s.authorizer.(ResourceAuthorizer)
+				if !ok {
+					return c.JSON(http.StatusUnauthorized, map[string]string{
+						"error": "invalid_token", "error_description": "this endpoint cannot authorize requests",
+					})
+				}
+				authorize = func(request *http.Request) (string, string, error) {
+					return resources.AuthorizeResourceRequest(request, path)
+				}
+				metadataURL = func(request *http.Request) string { return resources.ResourceMetadataURLFor(request, path) }
+			}
+			authorization, scope, err := authorize(request)
 			if err != nil {
 				// The WWW-Authenticate challenge is what tells an MCP client to
 				// start the OAuth flow; without it the client has no way to
 				// discover that this endpoint is protected. See RFC 9728 §5.1.
-				c.Response().Header().Set("WWW-Authenticate",
-					`Bearer resource_metadata="`+s.authorizer.ResourceMetadataURL(request)+`"`)
+				c.Response().Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+metadataURL(request)+`"`)
 				return c.JSON(http.StatusUnauthorized, map[string]string{
 					"error":             "invalid_token",
 					"error_description": err.Error(),
@@ -304,9 +357,9 @@ func (s *MCPService) RegisterRoutes(echoServer *echo.Echo) {
 				request.Header.Set(scopeHeader, scope)
 			}
 		}
-		s.handler.ServeHTTP(c.Response(), request)
+		handler.ServeHTTP(c.Response(), request)
 		return nil
-	})
+	}
 }
 
 func hasScope(scope, wanted string) bool {
