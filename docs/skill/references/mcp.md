@@ -183,3 +183,16 @@ MCP 这边**没有列附件的工具**——找哪个附件是用户的事，不
 **它只给事实，不下结论。** 及格、达标怎么算写在计划关联的文档里，而且随计划版本变：
 要下结论，先用 `memo_get_memo` 读 `plan.documents` 里的文档，按里面的规则判断，并说明依据。
 文档标题为空表示你读不到它，就只报数字，别自己编规则。
+
+## 9. planner connector（`/mcp/planner`）
+
+计划不在上面的知识库 MCP 里（只有 §8 的 `planner_get_week_progress`）。**排训练计划、维护待办**要用另一个 connector：
+同一个域名的 `/mcp/planner`，单独添加，OAuth 授权时申请 `planner:read` / `planner:write`，和 `/mcp` 的 token 互不通用。
+
+- 读：`planner_get_conventions`（排法规则，排计划前先读）、`planner_list_exercises` / `planner_get_exercises`（动作库）、
+  `planner_list_workouts`（做过的训练）、`planner_get_week_progress`、`planner_list_habits`、`planner_list_todos`、
+  `planner_get_todo`、`planner_list_todo_changes`。
+- 写：`planner_set_planned_workout`（**默认只预览**，`dryRun: false` 才写；动作要带动作库里的 `doc`，不能选"暂不做"的，
+  用户在 app 里排的计划不覆盖）、`planner_create_todo`（只建只有用户本人能做的事，先问用户）、
+  `planner_reschedule_todo`、`planner_complete_todo`（后两个只在用户当场要求时才调）。
+- 没有：打卡、删除或取消待办、改习惯。

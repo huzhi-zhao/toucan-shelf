@@ -2,6 +2,8 @@ package v1
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/lithammer/shortuuid/v4"
 	"google.golang.org/grpc/codes"
@@ -62,6 +64,57 @@ func (s *APIV1Service) setPlannedWorkout(ctx context.Context, user *store.User, 
 	return nil
 }
 
+// plannedWorkoutProblem handles an error found while checking a plan: with dry_run it is reported in the
+// response, so the caller sees what would be refused; otherwise it is returned as the error it is.
+func plannedWorkoutProblem(request *v1pb.SetPlannedWorkoutRequest, response *v1pb.SetPlannedWorkoutResponse, err error) (*v1pb.SetPlannedWorkoutResponse, error) {
+	if code := status.Code(err); request.DryRun && (code == codes.InvalidArgument || code == codes.FailedPrecondition) {
+		response.Problems = append(response.Problems, status.Convert(err).Message())
+		return response, nil
+	}
+	return nil, err
+}
+
+// strictPlanProblems are the extra rules of a strict plan (the planner connector): every exercise links a guide
+// that is in the exercise library and not marked "avoid", and a plan the user set in the app is not overwritten.
+func (s *APIV1Service) strictPlanProblems(ctx context.Context, user *store.User, request *v1pb.SetPlannedWorkoutRequest, todo *store.PlannerTodo) ([]string, error) {
+	problems := []string{}
+	if todo != nil && todo.PlannedWorkout != nil && todo.PlannedWorkoutSource == store.PlannerCheckInManual &&
+		request.Workout != nil && len(request.Workout.Exercises) > 0 {
+		problems = append(problems, "the plan on this day was set by the user in the app; it is not overwritten")
+	}
+	if request.Workout == nil || len(request.Workout.Exercises) == 0 {
+		return problems, nil
+	}
+	library, err := s.Store.ListPlannerLibraryExercises(ctx, user.ID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list the library: %v", err)
+	}
+	byDoc := make(map[string]*store.PlannerLibraryExercise, len(library))
+	for _, e := range library {
+		byDoc[e.DocUID] = e
+	}
+	for i, exercise := range request.Workout.Exercises {
+		label := fmt.Sprintf("workout.exercises[%d] (%s)", i, exercise.Name)
+		if strings.TrimSpace(exercise.Doc) == "" {
+			problems = append(problems, label+": doc is required: pick the exercise from the library")
+			continue
+		}
+		uid, err := ExtractMemoUIDFromName(strings.TrimSpace(exercise.Doc))
+		if err != nil {
+			problems = append(problems, label+": doc must be a document name like memos/{uid}")
+			continue
+		}
+		entry := byDoc[uid]
+		switch {
+		case entry == nil:
+			problems = append(problems, label+": "+exercise.Doc+" is not in the exercise library")
+		case entry.Status == "avoid":
+			problems = append(problems, label+": "+entry.Name+" is marked avoid in the exercise library")
+		}
+	}
+	return problems, nil
+}
+
 func (s *APIV1Service) SetPlannedWorkout(ctx context.Context, request *v1pb.SetPlannedWorkoutRequest) (*v1pb.SetPlannedWorkoutResponse, error) {
 	user, err := s.plannerUser(ctx)
 	if err != nil {
@@ -87,18 +140,57 @@ func (s *APIV1Service) SetPlannedWorkout(ctx context.Context, request *v1pb.SetP
 		return nil, err
 	}
 
-	if todo == nil {
-		planned, err := s.plannerWorkoutFromRequest(ctx, user, request.Workout, nil)
+	response := &v1pb.SetPlannedWorkoutResponse{DryRun: request.DryRun}
+	var kept *store.PlannerWorkout
+	if todo != nil {
+		if err := checkPlannableTodo(todo, local); err != nil {
+			return plannedWorkoutProblem(request, response, err)
+		}
+		kept = todo.PlannedWorkout
+		response.Previous = convertWorkoutFromStore(kept)
+	}
+	planned, err := s.plannerWorkoutFromRequest(ctx, user, request.Workout, kept)
+	if err != nil {
+		return plannedWorkoutProblem(request, response, err)
+	}
+	if todo == nil && planned != nil {
+		if _, err := s.checkNewHabitTodo(ctx, user, request.Habit, date, local); err != nil {
+			return plannedWorkoutProblem(request, response, err)
+		}
+	}
+	if request.Strict {
+		problems, err := s.strictPlanProblems(ctx, user, request, todo)
 		if err != nil {
 			return nil, err
 		}
-		if planned == nil {
-			return &v1pb.SetPlannedWorkoutResponse{}, nil
+		if len(problems) > 0 {
+			if !request.DryRun {
+				return nil, status.Errorf(codes.InvalidArgument, "the plan was not set: %s", strings.Join(problems, "; "))
+			}
+			response.Problems = append(response.Problems, problems...)
+			return response, nil
 		}
+	}
+
+	switch {
+	case planned == nil && (todo == nil || kept == nil):
+		response.Action = "none"
+	case planned == nil:
+		response.Action = "clear"
+	case todo == nil:
+		response.Action = "create"
+	case kept == nil:
+		response.Action = "set"
+	default:
+		response.Action = "replace"
+	}
+	response.Planned = convertWorkoutFromStore(planned)
+	if request.DryRun || response.Action == "none" && todo == nil {
+		return response, nil
+	}
+
+	if todo == nil {
 		// No habit todo that day: make one for the plan, as the habit button would (§2.4.5 §5).
-		if _, err := s.checkNewHabitTodo(ctx, user, request.Habit, date, local); err != nil {
-			return nil, err
-		}
 		source := plannerTodoSourceFor(ctx)
 		created, err := s.Store.CreatePlannerTodo(ctx, &store.PlannerTodo{
 			UID: shortuuid.New(), CreatorID: user.ID, Title: habit.Name, Date: date, Status: store.PlannerTodoActive,
@@ -107,12 +199,10 @@ func (s *APIV1Service) SetPlannedWorkout(ctx context.Context, request *v1pb.SetP
 		if err != nil {
 			return nil, status.Errorf(codes.Internal, "failed to create todo: %v", err)
 		}
-		return &v1pb.SetPlannedWorkoutResponse{Todo: convertTodoFromStore(created), Created: true}, nil
+		response.Todo, response.Created = convertTodoFromStore(created), true
+		return response, nil
 	}
 
-	if err := checkPlannableTodo(todo, local); err != nil {
-		return nil, err
-	}
 	update := &store.UpdatePlannerTodo{ID: todo.ID}
 	if err := s.setPlannedWorkout(ctx, user, update, todo, request.Workout); err != nil {
 		return nil, err
@@ -121,5 +211,6 @@ func (s *APIV1Service) SetPlannedWorkout(ctx context.Context, request *v1pb.SetP
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to update todo: %v", err)
 	}
-	return &v1pb.SetPlannedWorkoutResponse{Todo: convertTodoFromStore(updated)}, nil
+	response.Todo = convertTodoFromStore(updated)
+	return response, nil
 }

@@ -40,7 +40,8 @@ planner connector 的 `tools/list` 上限是 16 KB（需求 §2.5）。实测每
 从 OpenAPI 直接生成，16 KB 放不下**。大头是 output schema：MCP 的 `outputSchema` 是可选的，模型调用后
 拿到的结果本来就带结构。
 
-这条 ADR 不改预算，只把问题记下来：补齐工具清单时要先定办法，候选有两个——
+**结果（2026-12-19，13 个工具补齐后）**：planner 端点的工具不带 `outputSchema`，描述里写明返回什么；`tools/list` 实测 **12.4 KB**，在预算之内。
+下面是当时的分析：补齐工具清单时要先定办法，候选有两个——
 1. planner 端点的工具不带 `outputSchema`（预计能省一半以上），描述里写清返回什么；
 2. 手写精简的 schema，不用 OpenAPI 生成的。
 
@@ -48,5 +49,5 @@ planner connector 的 `tools/list` 上限是 16 KB（需求 §2.5）。实测每
 
 ## Consequences
 
-- planner 端点现在 3 个工具，都只读。
+- planner 端点现在 13 个工具，其中 4 个写工具（建待办、改日期、完成待办、设计划训练），写工具要 `planner:write`。
 - 工具名由 `plannerToolNames` 映射；描述后追加的说明放在 `plannerToolNotes`。
