@@ -93,6 +93,7 @@ func TestEachEndpointListsItsOwnTools(t *testing.T) {
 	planner := toolNames(t, rpc(t, echoServer, "/mcp/planner", "planner-token", "tools/list"))
 	require.Contains(t, planner, "planner_get_conventions")
 	require.Contains(t, planner, "planner_get_week_progress")
+	require.Contains(t, planner, "planner_list_workouts")
 	for _, name := range planner {
 		require.True(t, strings.HasPrefix(name, "planner_"), name)
 	}
@@ -117,4 +118,35 @@ func TestPlannerEndpointWorksWithoutAnAuthorizer(t *testing.T) {
 	service.RegisterRoutes(echoServer)
 
 	require.Contains(t, toolNames(t, rpc(t, echoServer, "/mcp/planner", "", "tools/list")), "planner_get_conventions")
+}
+
+// planner_list_workouts is a read tool: a connection granted only planner:read may call it, and the limit
+// the REST description lacks (workout-less check-ins are not listed) is in its description.
+func TestPlannerListWorkoutsIsAReadToolWithItsLimitStated(t *testing.T) {
+	service, err := NewMCPService(&profile.Profile{Version: "test-version"}, echo.New(), nil)
+	require.NoError(t, err)
+
+	operation := service.planner.operationsByTool["planner_list_workouts"]
+	require.NotNil(t, operation)
+	require.Equal(t, http.MethodGet, operation.Method)
+
+	recorder := rpc(t, newPlannerTestServer(t), "/mcp/planner", "planner-token", "tools/list")
+	var response struct {
+		Result struct {
+			Tools []struct {
+				Name        string `json:"name"`
+				Description string `json:"description"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &response))
+	found := false
+	for _, tool := range response.Result.Tools {
+		if tool.Name == "planner_list_workouts" {
+			found = true
+			require.Contains(t, tool.Description, "only check-ins that carry a workout")
+			require.Contains(t, tool.Description, "planner_get_week_progress")
+		}
+	}
+	require.True(t, found)
 }

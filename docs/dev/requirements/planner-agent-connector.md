@@ -124,7 +124,7 @@
 | | `planner_reschedule_todo` | 写 | UpdateTodo / PostponeTodo | 改日期；往后挪按"延期"记，延期次数照旧累计 |
 | | `planner_complete_todo` | 写 | UpdateTodo | 只在用户在会话里明确要求时才关；工具描述写明 app 待办主要由用户手动处理 |
 | 习惯与打卡 | `planner_list_habits` | 读 | ListHabits | 当前版本的习惯和每周目标 |
-| | `planner_list_workouts` | 读 | ListWorkouts | 按日期、动作、`doc` 查训练记录 |
+| | `planner_list_workouts` | 读 | ListWorkouts | 按日期、习惯、动作、`doc` 查训练记录，最新的在前。只返回带 workout 的打卡，只打勾的查不到（用 week progress）。**已先上线**，见 [ADR 0025](../adr/0025-planner-connector-list-workouts.md) |
 | 动作库 | `planner_list_exercises` | 读 | 新 | 按 `category`、`group`、`location`、`status` 过滤；返回不含 `agent_summary`，省上下文 |
 | | `planner_get_exercises` | 读 | 新 | 按 `doc` 批量取，含 `agent_summary`，一次最多 20 个 |
 | 规则 | `planner_get_conventions` | 读 | 新 | 按领域取排法规则 |
@@ -142,6 +142,7 @@
   - 额外校验（只在这个工具上）：每个动作都要带 `doc`，`doc` 要在动作库里，`status` 不能是 `avoid`。
     不满足时 dry run 照样返回，但带上错误；正式写入返回 400。
 - **上下文预算**：工具定义总量（`tools/list` 的 JSON）**不超过 16 KB**，加测试守住，和 ADR 0020 的做法一样。
+  **注意**：已上线的 3 个工具实测 13.9 KB，直接用 OpenAPI 生成的 schema 放不下全部 13 个，补齐清单前要先定办法（见 ADR 0025「上下文预算」）。
   单个读工具的返回默认分页，`planner_list_exercises` 一页最多 100 条。
 - **知识库 MCP 不变**：`/mcp` 的白名单和 `planner_get_week_progress` 都保留（ADR 0010、0020 不动），
   已经连着知识库 MCP 的 Claude Code 不受影响。
