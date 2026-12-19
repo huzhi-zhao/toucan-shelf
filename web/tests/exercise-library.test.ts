@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { LibraryExerciseSchema } from "@/types/proto/api/v1/planner_service_pb";
-import { type ExerciseGuide, groupGuides, guideMatches, guideOfExercise } from "@/utils/exerciseLibrary";
+import { EXERCISE_TABS, type ExerciseGuide, groupGuides, guideInTab, guideMatches, guideOfExercise } from "@/utils/exerciseLibrary";
 
 const guide = (title: string, group: string, status = "candidate"): ExerciseGuide => ({
   name: `memos/${title}`,
@@ -58,5 +58,15 @@ describe("exercise library", () => {
   it("puts the exercises to avoid last within a group", () => {
     const [legs] = groupGuides([guide("A 深蹲", "腿臀", "avoid"), guide("B 臀推", "腿臀", "selected"), guide("C 腿弯举", "腿臀")]);
     expect(legs.guides.map((x) => x.title)).toEqual(["B 臀推", "C 腿弯举", "A 深蹲"]);
+  });
+
+  it("puts a guide in the tabs its locations and category give, both places in both tabs", () => {
+    const at = (category: string, locations: string[]): ExerciseGuide => ({ ...guide(category, ""), category, locations });
+    const tabs = (g: ExerciseGuide) => EXERCISE_TABS.filter((tab) => guideInTab(g, tab));
+    expect(tabs(at("strength", ["gym"]))).toEqual(["gym"]);
+    expect(tabs(at("strength", ["gym", "bedroom"]))).toEqual(["gym", "homeStrength"]);
+    expect(tabs(at("stretch", ["bedroom"]))).toEqual(["bedtime"]);
+    expect(tabs(at("yoga", ["gym", "bedroom"]))).toEqual(["gym", "bedtime"]);
+    expect(tabs(at("strength", []))).toEqual([]);
   });
 });

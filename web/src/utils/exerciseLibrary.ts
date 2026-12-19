@@ -44,6 +44,26 @@ export function guideOfExercise(exercise: LibraryExercise): ExerciseGuide {
 /** The categories in the order they are listed. */
 export const EXERCISE_CATEGORY_ORDER = ["strength", "stretch", "yoga"];
 
+/**
+ * The tabs of the library page, by what a session is for (ADR 0026): the gym; strength at home; the bedtime
+ * stretch and yoga at home. Derived from `locations` and `category`, not stored: an entry for both places
+ * shows in both tabs.
+ */
+export const EXERCISE_TABS = ["gym", "homeStrength", "bedtime"] as const;
+export type ExerciseTab = (typeof EXERCISE_TABS)[number];
+
+/** Whether a guide belongs to a tab of the library page. */
+export function guideInTab(guide: ExerciseGuide, tab: ExerciseTab): boolean {
+  switch (tab) {
+    case "gym":
+      return guide.locations.includes("gym");
+    case "homeStrength":
+      return guide.locations.includes("bedroom") && guide.category === "strength";
+    case "bedtime":
+      return guide.locations.includes("bedroom") && guide.category !== "strength";
+  }
+}
+
 /** The groups in the order they are listed; any other group comes after them, by name. */
 export const EXERCISE_GROUP_ORDER = ["腿臀", "推", "拉", "核心"];
 
