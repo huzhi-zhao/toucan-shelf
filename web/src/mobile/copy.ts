@@ -203,6 +203,8 @@ export const COPY = {
   },
   plannerSettings: {
     title: "计划设置",
+    showMore: (count: number) => `显示更多（还有 ${count} 条）`,
+    showLess: "收起",
     weekStart: "一周从哪天开始",
     weekStartHint: "这里是默认值，所有设备通用，每周目标和进度都按它分周。计划页的日历下面可以临时切换，只影响日历怎么排。",
     followInstance: "跟随系统设置",

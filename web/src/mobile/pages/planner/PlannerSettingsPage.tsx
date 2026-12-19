@@ -1,4 +1,4 @@
-import { List, ListButton, ListItem, Navbar, NavbarBackLink, Page, Radio, Stepper, Toast } from "konsta/react";
+import { List, ListButton, ListItem, Navbar, NavbarBackLink, Page, Radio, Sheet, Stepper, Toast } from "konsta/react";
 import { type ReactNode, useState } from "react";
 import { useHabitPlans, useHabits, useUpdateHabit } from "@/hooks/usePlannerQueries";
 import type { Habit } from "@/types/proto/api/v1/planner_service_pb";
@@ -28,6 +28,9 @@ const WEEK_START_OPTIONS = [
   { value: 6, label: COPY.planner.weekdays[6] },
 ];
 
+/** How many past versions the history shows before "show more". */
+const HISTORY_PREVIEW = 2;
+
 // Konsta's BlockFooter tucks itself under the list above with a negative margin, which only works with the
 // list's default margins; these lists have none (see SectionTitle).
 const Hint = ({ children }: { children: ReactNode }) => (
@@ -55,6 +58,8 @@ export default function PlannerSettingsPage() {
   const label = (effectiveDate: string) =>
     versionLabel(effectiveDate, today, COPY.plannerSettings.fromBeginning, COPY.plannerSettings.from);
 
+  const [weekStartOpen, setWeekStartOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [editing, setEditing] = useState<Habit>();
   useBlurOnClose(editing !== undefined);
   const [toast, setToast] = useState("");
@@ -76,19 +81,16 @@ export default function PlannerSettingsPage() {
     <Page className="pb-safe">
       <Navbar title={COPY.plannerSettings.title} left={<NavbarBackLink text={backText} showText onClick={back} />} />
 
-      <SectionTitle>{COPY.plannerSettings.weekStart}</SectionTitle>
-      <List strongIos insetIos dividersIos className="!my-0">
-        {WEEK_START_OPTIONS.map((option) => (
-          <ListItem
-            key={option.value}
-            label
-            title={option.label}
-            after={<Radio component="div" checked={weekStart === option.value} onChange={() => setWeekStart(option.value)} />}
-            onClick={() => setWeekStart(option.value)}
-          />
-        ))}
+      <List strongIos insetIos dividersIos className="!mt-4 !mb-0">
+        <ListItem
+          link
+          chevron={false}
+          title={COPY.plannerSettings.weekStart}
+          after={WEEK_START_OPTIONS.find((option) => option.value === weekStart)?.label}
+          onClick={() => setWeekStartOpen(true)}
+        />
+        <ListItem link title={COPY.exerciseLibrary.entry} onClick={() => go(MOBILE_ROUTES.PLAN_LIBRARY)} />
       </List>
-      <Hint>{COPY.plannerSettings.weekStartHint}</Hint>
 
       <SectionTitle>{COPY.plannerSettings.maxUpdateDays}</SectionTitle>
       <List strongIos insetIos className="!my-0">
@@ -158,27 +160,61 @@ export default function PlannerSettingsPage() {
         <>
           <SectionTitle>{COPY.plannerSettings.history}</SectionTitle>
           <List strongIos insetIos dividersIos className="!my-0">
-            {[...versions].reverse().map((version) => {
-              const titles = version.entries.map((entry) => habitByName.get(entry.habit)?.title).filter(Boolean);
-              return (
-                <ListItem
-                  key={version.effectiveDate}
-                  link
-                  title={label(version.effectiveDate)}
-                  after={version.memos.length > 0 ? `📄 ${version.memos.length}` : undefined}
-                  text={<span className="whitespace-normal">{titles.join(" · ")}</span>}
-                  onClick={() => go(habitVersionRoute(version.effectiveDate || "-"))}
-                />
-              );
-            })}
+            {[...versions]
+              .reverse()
+              .slice(0, historyOpen ? undefined : HISTORY_PREVIEW)
+              .map((version) => {
+                const titles = version.entries.map((entry) => habitByName.get(entry.habit)?.title).filter(Boolean);
+                return (
+                  <ListItem
+                    key={version.effectiveDate}
+                    link
+                    title={label(version.effectiveDate)}
+                    after={version.memos.length > 0 ? `📄 ${version.memos.length}` : undefined}
+                    text={<span className="whitespace-normal">{titles.join(" · ")}</span>}
+                    onClick={() => go(habitVersionRoute(version.effectiveDate || "-"))}
+                  />
+                );
+              })}
+            {versions.length > HISTORY_PREVIEW && (
+              <ListItem
+                link
+                chevron={false}
+                title={
+                  <span className="text-primary">
+                    {historyOpen ? COPY.plannerSettings.showLess : COPY.plannerSettings.showMore(versions.length - HISTORY_PREVIEW)}
+                  </span>
+                }
+                onClick={() => setHistoryOpen(!historyOpen)}
+              />
+            )}
           </List>
         </>
       )}
 
       <List strongIos insetIos className="mt-8">
-        <ListItem link title={COPY.exerciseLibrary.entry} onClick={() => go(MOBILE_ROUTES.PLAN_LIBRARY)} />
         <ListItem link title={COPY.plannerSettings.import} onClick={() => go(MOBILE_ROUTES.PLAN_IMPORT)} />
       </List>
+
+      <Sheet className="pb-safe w-full rounded-t-2xl" opened={weekStartOpen} onBackdropClick={() => setWeekStartOpen(false)}>
+        <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-black/15 dark:bg-white/20" />
+        <div className="px-4 pt-3 pb-1 text-center text-[15px] font-medium">{COPY.plannerSettings.weekStart}</div>
+        <List strongIos dividersIos className="!my-0">
+          {WEEK_START_OPTIONS.map((option) => (
+            <ListItem
+              key={option.value}
+              label
+              title={option.label}
+              after={<Radio component="div" checked={weekStart === option.value} onChange={() => undefined} />}
+              onClick={() => {
+                setWeekStart(option.value);
+                setWeekStartOpen(false);
+              }}
+            />
+          ))}
+        </List>
+        <Hint>{COPY.plannerSettings.weekStartHint}</Hint>
+      </Sheet>
 
       <HabitEditSheet habit={editing} onClose={() => setEditing(undefined)} onSave={saveHabit} />
 
