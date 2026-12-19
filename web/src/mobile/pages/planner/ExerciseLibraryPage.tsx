@@ -1,7 +1,16 @@
-import { Block, List, ListItem, Navbar, NavbarBackLink, Page, Preloader, Searchbar } from "konsta/react";
+import { Block, Link, List, ListItem, Navbar, NavbarBackLink, Page, Preloader, Searchbar, Segmented, SegmentedButton } from "konsta/react";
 import { type FormEvent, useMemo, useState } from "react";
-import { useExerciseConventions, useExerciseLibrary } from "@/hooks/usePlannerQueries";
-import { EXERCISE_CATEGORY_ORDER, type ExerciseGuide, groupGuides, guideMatches } from "@/utils/exerciseLibrary";
+import { useSearchParams } from "react-router-dom";
+import { useExerciseLibrary } from "@/hooks/usePlannerQueries";
+import {
+  EXERCISE_CATEGORY_ORDER,
+  EXERCISE_TABS,
+  type ExerciseGuide,
+  type ExerciseTab,
+  groupGuides,
+  guideInTab,
+  guideMatches,
+} from "@/utils/exerciseLibrary";
 import SectionTitle from "../../components/SectionTitle";
 import { COPY } from "../../copy";
 import { useBack, useBackLabel, useGo } from "../../lib/nav";
@@ -22,35 +31,60 @@ function metaLine(guide: ExerciseGuide): string {
 
 /**
  * The exercise library: the table synced from the knowledge base (requirement planner-agent-connector §2.2),
- * by category and group. Read-only: change the guide in the knowledge base and sync again. A tap opens the note
- * written for agents and a link to the guide; the planning conventions are at the bottom.
+ * in three tabs by what a session is for (gym, strength at home, bedtime stretch and yoga; ADR 0026), and by category
+ * and group inside a tab. Read-only: change the guide in the knowledge base and sync again. A tap opens the note
+ * written for agents and a link to the guide; the 排法 button opens the planning conventions.
  */
 export default function ExerciseLibraryPage() {
   const back = useBack(MOBILE_ROUTES.PLAN_SETTINGS);
   const backText = useBackLabel() ?? COPY.plannerSettings.title;
   const go = useGo();
   const { data, isPending } = useExerciseLibrary(true);
-  const { data: conventions } = useExerciseConventions(true);
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get("tab");
+  const tab: ExerciseTab = EXERCISE_TABS.includes(tabParam as ExerciseTab) ? (tabParam as ExerciseTab) : "gym";
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
 
+  // The tab lives in the URL so that coming back from a guide lands on the same tab.
+  const selectTab = (next: ExerciseTab) => setParams({ tab: next }, { replace: true });
+
+  const counts = useMemo(
+    () => Object.fromEntries(EXERCISE_TABS.map((t) => [t, (data?.guides ?? []).filter((guide) => guideInTab(guide, t)).length])),
+    [data],
+  );
+
   const sections = useMemo(() => {
-    const guides = (data?.guides ?? []).filter((guide) => guideMatches(guide, query));
+    const guides = (data?.guides ?? []).filter((guide) => guideInTab(guide, tab) && guideMatches(guide, query));
     const categories = [...new Set(guides.map((guide) => guide.category))].sort(
       (a, b) => rank(EXERCISE_CATEGORY_ORDER, a) - rank(EXERCISE_CATEGORY_ORDER, b),
     );
     return categories.map((category) => ({ category, groups: groupGuides(guides.filter((guide) => guide.category === category)) }));
-  }, [data, query]);
+  }, [data, tab, query]);
 
   const synced = data?.lastSyncTime ? L.syncedFrom(data.lastSyncTime.toLocaleString("zh-CN", { hour12: false })) : L.neverSynced;
 
   return (
     <Page className="pb-safe">
-      <Navbar title={L.title} left={<NavbarBackLink text={backText} showText onClick={back} />} />
+      <Navbar
+        title={L.title}
+        left={<NavbarBackLink text={backText} showText onClick={back} />}
+        right={<Link onClick={() => go(MOBILE_ROUTES.PLAN_CONVENTIONS)}>{L.conventionsButton}</Link>}
+      />
       <Block className="!mt-3 !mb-1 text-[13px] text-black/50 dark:text-white/50">
         <div>{synced}</div>
         <div>{L.readOnly}</div>
       </Block>
+      <div className="px-4 pt-2">
+        <Segmented strong>
+          {EXERCISE_TABS.map((t) => (
+            <SegmentedButton key={t} active={tab === t} onClick={() => selectTab(t)}>
+              {L.tabs[t]}
+              {data ? ` ${counts[t]}` : ""}
+            </SegmentedButton>
+          ))}
+        </Segmented>
+      </div>
       <div className="px-2">
         <Searchbar
           placeholder={COPY.checkIn.exercise.searchGuide}
@@ -95,13 +129,6 @@ export default function ExerciseLibraryPage() {
             ))}
           </div>
         ))
-      )}
-
-      {conventions && (
-        <>
-          <SectionTitle>{L.conventions}</SectionTitle>
-          <div className="mx-4 mb-6 whitespace-pre-wrap rounded-xl bg-white p-3 text-[14px] dark:bg-[#1c1c1e]">{conventions.content}</div>
-        </>
       )}
     </Page>
   );

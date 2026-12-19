@@ -37,6 +37,7 @@ const CheckInPage = lazy(() => import("./pages/planner/CheckInPage"));
 const PlannerSettingsPage = lazy(() => import("./pages/planner/PlannerSettingsPage"));
 const PlannerImportPage = lazy(() => import("./pages/planner/PlannerImportPage"));
 const ExerciseLibraryPage = lazy(() => import("./pages/planner/ExerciseLibraryPage"));
+const ExerciseConventionsPage = lazy(() => import("./pages/planner/ExerciseConventionsPage"));
 const HabitVersionPage = lazy(() => import("./pages/planner/HabitVersionPage"));
 const MeSettingsPage = lazy(() => import("./pages/MeSettingsPage"));
 const MeItemPage = lazy(() => import("./pages/MeItemPage"));
@@ -120,6 +121,7 @@ const router = createBrowserRouter([
           { path: MOBILE_ROUTES.PLAN_SETTINGS, element: lazyPage(<PlannerSettingsPage />) },
           { path: MOBILE_ROUTES.PLAN_IMPORT, element: lazyPage(<PlannerImportPage />) },
           { path: MOBILE_ROUTES.PLAN_LIBRARY, element: lazyPage(<ExerciseLibraryPage />) },
+          { path: MOBILE_ROUTES.PLAN_CONVENTIONS, element: lazyPage(<ExerciseConventionsPage />) },
           { path: MOBILE_ROUTES.PLAN_VERSION, element: lazyPage(<HabitVersionPage />) },
           { path: MOBILE_ROUTES.ME_SETTINGS, element: lazyPage(<MeSettingsPage />) },
           { path: "/me/item/:id", element: lazyPage(<MeItemPage />) },
