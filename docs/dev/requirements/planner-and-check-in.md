@@ -446,6 +446,9 @@ toucan-base 的 Discord bot（Jen）当健身教练：用户一边练一边在 D
 不加工具。`planner_get_week_progress` 的打卡已经带训练记录，Claude Code 问"这周练了什么"够用；
 写入和 `ListWorkouts` 都不进 MCP（ADR 0021 第 4 条）。
 
+> 2026-12-18：知识库 MCP 仍然不变；给外部 agent 的计划工具另做一个独立的 planner connector，
+> 见 [planner-agent-connector.md](planner-agent-connector.md)、[ADR 0024](../adr/0024-planner-connector-and-synced-exercise-library.md)。
+
 #### 7. 动作库：动作关联攻略文档（2026-10-24）
 
 动作名是自由文本，同一个动作每次叫法不同（"Hip thrust" / "Bench hip thrust"），按名字认不出是不是同一个动作。
@@ -474,6 +477,9 @@ toucan-base 的 Discord bot（Jen）当健身教练：用户一边练一边在 D
 - **查询**：`ListWorkouts` 加 `doc` 参数（第 5 小节）。`weekProgress` 等返回训练的地方，动作都带 `doc`。
 - **不做**：动作表、按动作的统计图；在计划页维护动作说明（写在文档里）；按名字自动猜 `doc`（旧数据由
   toucan-base 按 `aliases` 回填）；MCP 不变。
+- **2026-12-18 修订**："不做动作表"由 [ADR 0024](../adr/0024-planner-connector-and-synced-exercise-library.md) 取代，
+  动作库改为从知识库同步进来的只读表，主键仍是攻略文档 uid，本节的 `doc` 字段、校验和查询不变。
+  见 [planner-agent-connector.md](planner-agent-connector.md) 2.2。
 
 #### 8. 不同习惯记的字段不同：共用一套字段，编辑页按习惯显示（2026-10-24）
 
@@ -654,6 +660,7 @@ toucan-base 的 Discord bot（Jen）当健身教练：用户一边练一边在 D
    - 可行性：Google Tasks API 要走 OAuth、存用户的 refresh token；还要定同步方向（单向推送还是双向）
      和冲突怎么处理。另外 Tasks 没有"取消要写原因""关闭时是否已过期""延期次数"这些字段，映射过去会丢信息。
 2. **手机端计划的 MCP 接口**：让 agent 能制定和维护待办（新建、改日期、延期、关闭）。
+   （2026-12-18：已拆成独立需求 [planner-agent-connector.md](planner-agent-connector.md)，下面的问题在那里回答。）
    - 现有 MCP 只有八个知识库工具（[ADR 0010](../adr/0010-mcp-tool-whitelist-eight-tools.md)），
      加计划工具要先改这条决定。
    - 要定 agent 能做到哪一步：比如能不能替人取消待办、能不能打卡。按 §2.5，打卡是 KPI，应该由本人来打。
@@ -676,6 +683,7 @@ toucan-base 的 Discord bot（Jen）当健身教练：用户一边练一边在 D
 
 ## 5. 相关文档
 
+- 给外部 agent 的 planner connector 和同步动作库：[planner-agent-connector.md](planner-agent-connector.md)。
 - 手机端二期候选：[mobile-reader.md](mobile-reader.md) §11。
 - 现有的 Markdown 做法：[editor/calendar-block.md](editor/calendar-block.md)、
   [views/gallery-view.md](views/gallery-view.md)（日历布局）。

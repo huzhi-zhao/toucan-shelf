@@ -1,15 +1,14 @@
 import { List, ListItem, Preloader, Searchbar, Sheet } from "konsta/react";
 import { CheckIcon } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
-import useCurrentUser from "@/hooks/useCurrentUser";
 import { useExerciseLibrary } from "@/hooks/usePlannerQueries";
 import { type ExerciseGuide, groupGuides, guideMatches } from "@/utils/exerciseLibrary";
 import { COPY } from "../../copy";
 import DangerListButton from "../DangerListButton";
 
 /**
- * Picks an exercise from the exercise library (requirement §2.4.4): the user's `kind: exercise` documents by
- * group, searchable by title and alias. With a guide already linked, it also offers to unlink it (`onPick(null)`).
+ * Picks an exercise from the exercise library (the table synced from the knowledge base) by group, searchable by
+ * name and alias. Exercises marked "avoid" are greyed and last in their group, but still pickable. With a guide already linked, it also offers to unlink it (`onPick(null)`).
  */
 export default function ExercisePickerSheet({
   opened,
@@ -23,8 +22,8 @@ export default function ExercisePickerSheet({
   onClose: () => void;
   onPick: (guide: ExerciseGuide | null) => void;
 }) {
-  const creator = useCurrentUser()?.name ?? "";
-  const { data: guides, isPending } = useExerciseLibrary(creator, opened);
+  const { data, isPending } = useExerciseLibrary(opened);
+  const guides = data?.guides;
   const [query, setQuery] = useState("");
   const groups = useMemo(() => groupGuides((guides ?? []).filter((guide) => guideMatches(guide, query))), [guides, query]);
 
@@ -66,7 +65,7 @@ export default function ExercisePickerSheet({
                     key={guide.name}
                     link
                     chevron={false}
-                    title={guide.title}
+                    title={<span className={guide.status === "avoid" ? "text-black/35 dark:text-white/35" : undefined}>{guide.title}</span>}
                     text={guide.aliases.length > 0 ? <span className="whitespace-normal">{guide.aliases.join(" · ")}</span> : undefined}
                     after={guide.name === picked ? <CheckIcon className="h-5 w-5 text-primary" /> : undefined}
                     onClick={() => onPick(guide)}

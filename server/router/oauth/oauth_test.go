@@ -325,15 +325,15 @@ func TestMCPAccessTokenIsNotAcceptedAsAnAPIAccessToken(t *testing.T) {
 }
 
 func TestNormalizeScope(t *testing.T) {
-	scope, err := normalizeScope("")
+	scope, err := normalizeScope("", supportedScopes[:2])
 	require.NoError(t, err)
 	require.Equal(t, "mcp:read mcp:write", scope)
 
-	scope, err = normalizeScope("mcp:read mcp:read")
+	scope, err = normalizeScope("mcp:read mcp:read", supportedScopes[:2])
 	require.NoError(t, err)
 	require.Equal(t, "mcp:read", scope)
 
-	_, err = normalizeScope("admin")
+	_, err = normalizeScope("admin", supportedScopes[:2])
 	require.Error(t, err)
 
 	require.True(t, isSubsetScope("mcp:read", "mcp:read mcp:write"))
@@ -379,4 +379,97 @@ func TestConsentFormPostsTheAuthorizationRequestBack(t *testing.T) {
 	// request parsed at all instead of failing with an unknown client.
 	require.NotContains(t, recorder.Body.String(), "unknown client")
 	require.NotEqual(t, http.StatusBadRequest, recorder.Code)
+}
+
+func TestPlannerProtectedResourceMetadata(t *testing.T) {
+	_, echoServer := newTestService()
+
+	get := func(path string) map[string]any {
+		recorder := httptest.NewRecorder()
+		echoServer.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		require.Equal(t, http.StatusOK, recorder.Code, path)
+		body := map[string]any{}
+		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
+		return body
+	}
+
+	// Each endpoint is its own resource under the one authorization server, with its own scopes.
+	planner := get("/.well-known/oauth-protected-resource/mcp/planner")
+	require.Equal(t, "https://kb.example.com/mcp/planner", planner["resource"])
+	require.Equal(t, []any{"https://kb.example.com"}, planner["authorization_servers"])
+	require.Equal(t, []any{"planner:read", "planner:write"}, planner["scopes_supported"])
+
+	knowledge := get("/.well-known/oauth-protected-resource/mcp")
+	require.Equal(t, "https://kb.example.com/mcp", knowledge["resource"])
+	require.Equal(t, []any{"mcp:read", "mcp:write"}, knowledge["scopes_supported"])
+	require.Equal(t, knowledge, get("/.well-known/oauth-protected-resource"))
+
+	// The authorization server answers the path-suffixed discovery too, and knows every scope.
+	server := get("/.well-known/oauth-authorization-server/mcp/planner")
+	require.Equal(t, "https://kb.example.com", server["issuer"])
+	require.Equal(t, []any{"mcp:read", "mcp:write", "planner:read", "planner:write"}, server["scopes_supported"])
+}
+
+func TestAuthorizeBindsTheTokenToTheNamedResourceAndItsScopes(t *testing.T) {
+	service, echoServer := newTestService()
+	clientID := registerTestClient(t, "https://claude.ai/api/mcp/auth_callback")
+	parse := func(overrides url.Values) (*authorizeRequest, error) {
+		request := httptest.NewRequest(http.MethodGet, authorizeURL(clientID, overrides), nil)
+		return service.parseAuthorizeRequest(echoServer.NewContext(request, httptest.NewRecorder()))
+	}
+
+	got, err := parse(url.Values{"resource": {"https://kb.example.com/mcp/planner"}, "scope": {"planner:read"}})
+	require.NoError(t, err)
+	require.Equal(t, "https://kb.example.com/mcp/planner", got.Resource)
+	require.Equal(t, "planner:read", got.Scope)
+
+	// No scope asked: every scope of that resource, and no other's.
+	got, err = parse(url.Values{"resource": {"https://kb.example.com/mcp/planner"}, "scope": {""}})
+	require.NoError(t, err)
+	require.Equal(t, "planner:read planner:write", got.Scope)
+
+	got, err = parse(url.Values{"scope": {""}})
+	require.NoError(t, err)
+	require.Equal(t, "https://kb.example.com/mcp", got.Resource)
+	require.Equal(t, "mcp:read mcp:write", got.Scope)
+
+	// A scope of the other resource is refused, either way round.
+	_, err = parse(url.Values{"resource": {"https://kb.example.com/mcp/planner"}, "scope": {"mcp:read"}})
+	require.Error(t, err)
+	_, err = parse(url.Values{"resource": {"https://kb.example.com/mcp"}, "scope": {"planner:write"}})
+	require.Error(t, err)
+
+	// A client naming no resource but asking for planner scopes gets the planner resource.
+	got, err = parse(url.Values{"resource": {""}, "scope": {"planner:read"}})
+	require.NoError(t, err)
+	require.Equal(t, "https://kb.example.com/mcp/planner", got.Resource)
+}
+
+func TestAnEndpointRefusesTheTokenOfTheOther(t *testing.T) {
+	service, _ := newTestService()
+	issue := func(scope, resource string) *http.Request {
+		token, _, err := auth.GenerateMCPAccessToken(1, "client", scope, resource, []byte(testSecret))
+		require.NoError(t, err)
+		request := httptest.NewRequest(http.MethodPost, "/", nil)
+		request.Header.Set("Authorization", "Bearer "+token)
+		return request
+	}
+	knowledge := issue(auth.MCPScopeRead, "https://kb.example.com/mcp")
+	planner := issue(auth.PlannerScopeRead, "https://kb.example.com/mcp/planner")
+
+	_, _, err := service.AuthorizeResourceRequest(knowledge, PlannerResourcePath)
+	require.ErrorContains(t, err, "different resource")
+	_, _, err = service.AuthorizeResourceRequest(planner, MCPResourcePath)
+	require.ErrorContains(t, err, "different resource")
+	_, _, err = service.AuthorizeMCPRequest(planner)
+	require.ErrorContains(t, err, "different resource")
+
+	require.Equal(t, "https://kb.example.com/.well-known/oauth-protected-resource/mcp/planner",
+		service.ResourceMetadataURLFor(knowledge, PlannerResourcePath))
+}
+
+func TestScopesOfResource(t *testing.T) {
+	require.Equal(t, []string{"planner:read", "planner:write"}, scopesOfResource("https://kb.example.com/mcp/planner"))
+	require.Equal(t, []string{"mcp:read", "mcp:write"}, scopesOfResource("https://kb.example.com/mcp"))
+	require.Equal(t, []string{"mcp:read", "mcp:write"}, scopesOfResource("https://kb.example.com/mcp/"))
 }

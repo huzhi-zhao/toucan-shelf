@@ -23,6 +23,12 @@ import (
 //   - A personal access token, forwarded untouched. This is the pre-OAuth setup
 //     documented in the manual and keeps working.
 func (s *Service) AuthorizeMCPRequest(request *http.Request) (string, string, error) {
+	return s.AuthorizeResourceRequest(request, MCPResourcePath)
+}
+
+// AuthorizeResourceRequest is AuthorizeMCPRequest for the MCP endpoint at resourcePath: an OAuth token must have
+// been issued for that very resource, so a token of one endpoint is refused by the other.
+func (s *Service) AuthorizeResourceRequest(request *http.Request, resourcePath string) (string, string, error) {
 	token := auth.ExtractBearerToken(request.Header.Get("Authorization"))
 	if token == "" {
 		return "", "", errors.New("missing bearer token")
@@ -31,7 +37,7 @@ func (s *Service) AuthorizeMCPRequest(request *http.Request) (string, string, er
 		return request.Header.Get("Authorization"), "", nil
 	}
 
-	claims, err := auth.ParseMCPAccessToken(token, s.ResourceIdentifier(request), []byte(s.secret))
+	claims, err := auth.ParseMCPAccessToken(token, s.ResourceIdentifierAt(request, resourcePath), []byte(s.secret))
 	if err != nil {
 		return "", "", errors.Wrap(err, "invalid access token")
 	}
@@ -65,4 +71,9 @@ func (s *Service) AuthorizeMCPRequest(request *http.Request) (string, string, er
 // ResourceMetadataURL is the RFC 9728 document advertised to unauthenticated callers.
 func (s *Service) ResourceMetadataURL(request *http.Request) string {
 	return s.BaseURL(request) + "/.well-known/oauth-protected-resource"
+}
+
+// ResourceMetadataURLFor is the RFC 9728 document of the resource at resourcePath, the one its 401 challenge points to.
+func (s *Service) ResourceMetadataURLFor(request *http.Request, resourcePath string) string {
+	return s.BaseURL(request) + "/.well-known/oauth-protected-resource" + resourcePath
 }

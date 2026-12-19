@@ -1872,6 +1872,35 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /api/v1/planner/conventions/{domain}:
+        get:
+            tags:
+                - PlannerService
+            description: |-
+                GetPlannerConventions returns the caller's planning conventions of one
+                 domain (for now only "workout"): rules written for an agent to follow when
+                 planning. NOT_FOUND when none was synced.
+            operationId: PlannerService_GetPlannerConventions
+            parameters:
+                - name: domain
+                  in: path
+                  description: The domain, "workout".
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PlannerConventions'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /api/v1/planner/entries:
         get:
             tags:
@@ -1898,6 +1927,96 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ListPlannerEntriesResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/v1/planner/exercises:
+        get:
+            tags:
+                - PlannerService
+            description: |-
+                ListExercises lists the caller's exercise library, filtered, ordered by
+                 category, group and name.
+            operationId: PlannerService_ListExercises
+            parameters:
+                - name: category
+                  in: query
+                  description: 'Only this category: "strength", "stretch" or "yoga".'
+                  schema:
+                    type: string
+                - name: group
+                  in: query
+                  description: Only this group.
+                  schema:
+                    type: string
+                - name: location
+                  in: query
+                  description: 'Only exercises that can be done here: "gym" or "bedroom".'
+                  schema:
+                    type: string
+                - name: status
+                  in: query
+                  description: Only this status.
+                  schema:
+                    type: string
+                - name: includeSummary
+                  in: query
+                  description: |-
+                    Keep agent_summary in the entries. Off by default: the summaries are the
+                     bulk of the library.
+                  schema:
+                    type: boolean
+                - name: pageSize
+                  in: query
+                  description: At most 100 per page. 100 when unset.
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  description: The next_page_token of the previous page.
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListExercisesResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/v1/planner/exercises:batchGet:
+        get:
+            tags:
+                - PlannerService
+            description: |-
+                BatchGetExercises returns the library entries of the given guide documents,
+                 with their agent summaries, at most 20 at a time. A doc not in the library
+                 is left out.
+            operationId: PlannerService_BatchGetExercises
+            parameters:
+                - name: docs
+                  in: query
+                  description: Guide documents, memos/{uid}, at most 20.
+                  schema:
+                    type: array
+                    items:
+                        type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BatchGetExercisesResponse'
                 default:
                     description: Default error response
                     content:
@@ -2036,6 +2155,41 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Habit'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/v1/planner/library:
+        put:
+            tags:
+                - PlannerService
+            description: |-
+                SyncPlannerLibrary replaces the caller's whole exercise library and planning
+                 conventions with the given ones, in one transaction: entries (matched by
+                 doc) that are new are created, changed ones updated, and ones missing from
+                 the request deleted. Deleting only removes the library entry; check-ins and
+                 plans that link the guide keep their doc. One invalid doc rejects the whole
+                 request. Sending the same request twice reports everything unchanged.
+
+                 It is for the side that reads the knowledge base and summarizes it (a
+                 coding agent). Only a personal access token or a login session can call it;
+                 an MCP token cannot.
+            operationId: PlannerService_SyncPlannerLibrary
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SyncPlannerLibraryRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SyncPlannerLibraryResponse'
                 default:
                     description: Default error response
                     content:
@@ -5179,6 +5333,14 @@ components:
                     type: array
                     items:
                         type: string
+        BatchGetExercisesResponse:
+            type: object
+            properties:
+                exercises:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LibraryExercise'
+                    description: With agent_summary.
         BatchGetInstanceSettingsRequest:
             required:
                 - names
@@ -6374,6 +6536,77 @@ components:
                     type: string
                     description: size_bytes is the database size in bytes; -1 if unavailable.
             description: Database size statistics.
+        LibraryExercise:
+            required:
+                - doc
+                - name
+                - category
+            type: object
+            properties:
+                doc:
+                    type: string
+                    description: The exercise's guide document, memos/{uid}. It is the exercise's identity.
+                name:
+                    type: string
+                    description: |-
+                        The English name, as it is written in check-ins. Required, at most 100
+                         characters.
+                aliases:
+                    type: array
+                    items:
+                        type: string
+                    description: Other names (Chinese name, other spellings) for matching, at most 10.
+                category:
+                    type: string
+                    description: One of "strength", "stretch", "yoga".
+                group:
+                    type: string
+                    description: |-
+                        A muscle group such as "腿臀", "推", "拉", "核心". May be empty for
+                         stretches and yoga.
+                locations:
+                    type: array
+                    items:
+                        type: string
+                    description: 'Where it can be done: "gym" and/or "bedroom".'
+                equipment:
+                    type: array
+                    items:
+                        type: string
+                    description: The equipment it uses, free text such as "dumbbell", at most 10.
+                status:
+                    type: string
+                    description: |-
+                        One of "selected" (in the current plan), "preferred", "candidate" or
+                         "avoid" (not for now). "candidate" when unset.
+                agentSummary:
+                    type: string
+                    description: |-
+                        A short note for an agent: key points, common mistakes, cautions, the
+                         starting amount and how to add to it. Plain text or simple Markdown, at
+                         most 800 characters. The server stores it as given.
+                sourceUrl:
+                    type: string
+                    description: A link to the guide in the knowledge base, at most 500 characters.
+                contentHash:
+                    type: string
+                    description: A hash the syncing side computed over the source, at most 100 characters.
+                syncTime:
+                    readOnly: true
+                    type: string
+                    description: When the entry was last written by a sync. Output only.
+                    format: date-time
+            description: |-
+                One exercise of the exercise library, synced from the knowledge base. The
+                 fields are read-only in the app: change the guide and sync again.
+        LibraryExerciseRef:
+            type: object
+            properties:
+                doc:
+                    type: string
+                name:
+                    type: string
+            description: An entry of the library by its guide and name.
         LinkMetadata:
             type: object
             properties:
@@ -6437,6 +6670,22 @@ components:
                     description: |-
                         A token that can be sent as `page_token` to retrieve the next page.
                          If this field is omitted, there are no subsequent pages.
+        ListExercisesResponse:
+            type: object
+            properties:
+                exercises:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LibraryExercise'
+                nextPageToken:
+                    type: string
+                    description: Empty on the last page.
+                lastSyncTime:
+                    type: string
+                    description: |-
+                        The time of the latest sync that wrote an entry or a convention, unset when
+                         nothing was ever synced.
+                    format: date-time
         ListFavoritesResponse:
             type: object
             properties:
@@ -7262,6 +7511,29 @@ components:
             description: |-
                 PersonalAccessToken represents a long-lived token for API/script access.
                  PATs are distinct from short-lived JWT access tokens used for session authentication.
+        PlannerConventions:
+            required:
+                - domain
+                - content
+            type: object
+            properties:
+                domain:
+                    type: string
+                    description: The domain. Only "workout" for now.
+                content:
+                    type: string
+                    description: Markdown, at most 4096 bytes.
+                sourceUrls:
+                    type: array
+                    items:
+                        type: string
+                    description: Links to the knowledge-base documents it was written from, at most 20.
+                syncTime:
+                    readOnly: true
+                    type: string
+                    description: When it was last written by a sync. Output only.
+                    format: date-time
+            description: The planning rules of one domain, written for an agent to read.
         PlannerNote:
             required:
                 - date
@@ -8334,6 +8606,49 @@ components:
             description: |-
                 S3 configuration for cloud storage backend.
                  Reference: https://developers.cloudflare.com/r2/examples/aws/aws-sdk-go/
+        SyncPlannerLibraryRequest:
+            type: object
+            properties:
+                exercises:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LibraryExercise'
+                    description: 'The whole library: what is not listed is deleted. At most 500.'
+                conventions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PlannerConventions'
+                    description: |-
+                        The whole set of conventions, one per domain: what is not listed is
+                         deleted.
+                dryRun:
+                    type: boolean
+                    description: Report what would change without writing it.
+        SyncPlannerLibraryResponse:
+            type: object
+            properties:
+                created:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LibraryExerciseRef'
+                    description: New entries, as they were or would be written.
+                updated:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LibraryExerciseRef'
+                    description: Changed entries.
+                deleted:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LibraryExerciseRef'
+                    description: Removed entries.
+                unchanged:
+                    type: integer
+                    description: How many entries needed no write.
+                    format: int32
+                dryRun:
+                    type: boolean
+                    description: 'Whether this was a dry run: nothing was written.'
         TestAIProviderRequest:
             type: object
             properties:

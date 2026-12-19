@@ -46,7 +46,42 @@ const (
 	revokePath    = "/oauth/revoke"
 )
 
-var supportedScopes = []string{auth.MCPScopeRead, auth.MCPScopeWrite}
+// PlannerResourcePath is the path of the planner MCP endpoint: its own protected resource under the same
+// authorization server, with its own scopes (requirement planner-agent-connector §2.5).
+const PlannerResourcePath = "/mcp/planner"
+
+// protectedResource is one MCP endpoint this authorization server issues tokens for. A token is bound to
+// one resource (RFC 8707) and its scopes are only those of that resource, so a knowledge-base token is
+// useless at the planner endpoint and the other way round.
+type protectedResource struct {
+	Path   string
+	Scopes []string
+}
+
+var protectedResources = []protectedResource{
+	{Path: MCPResourcePath, Scopes: []string{auth.MCPScopeRead, auth.MCPScopeWrite}},
+	{Path: PlannerResourcePath, Scopes: []string{auth.PlannerScopeRead, auth.PlannerScopeWrite}},
+}
+
+// supportedScopes is every scope of every resource, for the authorization server's own metadata.
+var supportedScopes = func() []string {
+	scopes := []string{}
+	for _, resource := range protectedResources {
+		scopes = append(scopes, resource.Scopes...)
+	}
+	return scopes
+}()
+
+// resourceAtPath finds the protected resource served at a path.
+func resourceAtPath(path string) (protectedResource, bool) {
+	path = strings.TrimSuffix(path, "/")
+	for _, resource := range protectedResources {
+		if resource.Path == path {
+			return resource, true
+		}
+	}
+	return protectedResource{}, false
+}
 
 // Service serves the OAuth authorization endpoints for the MCP resource.
 type Service struct {
@@ -71,10 +106,13 @@ func NewService(profile *profile.Profile, store *store.Store, secret string) *Se
 // RegisterRoutes registers the discovery and OAuth endpoints.
 func (s *Service) RegisterRoutes(echoServer *echo.Echo) {
 	echoServer.GET("/.well-known/oauth-protected-resource", s.getProtectedResourceMetadata)
-	// Clients that predate RFC 9728 path insertion probe the suffixed form.
-	echoServer.GET("/.well-known/oauth-protected-resource/mcp", s.getProtectedResourceMetadata)
+	// RFC 9728 path insertion: each resource has its own document, and clients that predate it probe the
+	// suffixed form of /mcp.
+	for _, resource := range protectedResources {
+		echoServer.GET("/.well-known/oauth-protected-resource"+resource.Path, s.getProtectedResourceMetadata)
+		echoServer.GET("/.well-known/oauth-authorization-server"+resource.Path, s.getAuthorizationServerMetadata)
+	}
 	echoServer.GET("/.well-known/oauth-authorization-server", s.getAuthorizationServerMetadata)
-	echoServer.GET("/.well-known/oauth-authorization-server/mcp", s.getAuthorizationServerMetadata)
 
 	echoServer.POST(registerPath, s.registerClient)
 	echoServer.GET(authorizePath, s.showAuthorizePage)
@@ -102,15 +140,26 @@ func (s *Service) BaseURL(request *http.Request) string {
 // ResourceIdentifier returns the canonical RFC 8707 resource identifier of the
 // MCP endpoint. Every token is bound to it and validated against it.
 func (s *Service) ResourceIdentifier(request *http.Request) string {
-	return s.BaseURL(request) + MCPResourcePath
+	return s.ResourceIdentifierAt(request, MCPResourcePath)
+}
+
+// ResourceIdentifierAt is the canonical resource identifier of the MCP endpoint at a path.
+func (s *Service) ResourceIdentifierAt(request *http.Request, path string) string {
+	return s.BaseURL(request) + path
 }
 
 func (s *Service) getProtectedResourceMetadata(c *echo.Context) error {
 	baseURL := s.BaseURL(c.Request())
+	// The document at the bare well-known path describes /mcp; /.well-known/oauth-protected-resource/<path>
+	// describes the resource at that path.
+	resource, _ := resourceAtPath(strings.TrimPrefix(c.Request().URL.Path, "/.well-known/oauth-protected-resource"))
+	if resource.Path == "" {
+		resource, _ = resourceAtPath(MCPResourcePath)
+	}
 	return c.JSON(http.StatusOK, map[string]any{
-		"resource":                 baseURL + MCPResourcePath,
+		"resource":                 baseURL + resource.Path,
 		"authorization_servers":    []string{baseURL},
-		"scopes_supported":         supportedScopes,
+		"scopes_supported":         resource.Scopes,
 		"bearer_methods_supported": []string{"header"},
 	})
 }
@@ -237,15 +286,27 @@ func (s *Service) parseAuthorizeRequest(c *echo.Context) (*authorizeRequest, err
 	// A request naming someone else's resource is refused rather than silently
 	// rewritten, so a client tricked into pointing here cannot obtain a token it
 	// would then hand to another server.
-	resource := values.Get("resource")
-	expectedResource := s.ResourceIdentifier(request)
-	if resource == "" {
-		resource = expectedResource
-	} else if strings.TrimSuffix(resource, "/") != strings.TrimSuffix(expectedResource, "/") {
-		return nil, errors.Errorf("resource %q is not served by this authorization server", resource)
+	var served protectedResource
+	if resource := values.Get("resource"); resource == "" {
+		// A client that names no resource gets /mcp, unless it asks for planner scopes.
+		served, _ = resourceAtPath(MCPResourcePath)
+		if slices.ContainsFunc(strings.Fields(values.Get("scope")), func(scope string) bool { return slices.Contains(protectedResources[1].Scopes, scope) }) {
+			served, _ = resourceAtPath(PlannerResourcePath)
+		}
+	} else {
+		var found bool
+		for _, candidate := range protectedResources {
+			if strings.TrimSuffix(resource, "/") == s.ResourceIdentifierAt(request, candidate.Path) {
+				served, found = candidate, true
+			}
+		}
+		if !found {
+			return nil, errors.Errorf("resource %q is not served by this authorization server", resource)
+		}
 	}
+	expectedResource := s.ResourceIdentifierAt(request, served.Path)
 
-	scope, err := normalizeScope(values.Get("scope"))
+	scope, err := normalizeScope(values.Get("scope"), served.Scopes)
 	if err != nil {
 		return nil, err
 	}
@@ -402,7 +463,7 @@ func (s *Service) handleRefreshTokenGrant(c *echo.Context) error {
 
 	scope := claims.Scope
 	if requested := form.Get("scope"); requested != "" {
-		narrowed, err := normalizeScope(requested)
+		narrowed, err := normalizeScope(requested, scopesOfResource(claims.Resource))
 		if err != nil {
 			return writeOAuthError(c, http.StatusBadRequest, "invalid_scope", err.Error())
 		}
@@ -499,13 +560,26 @@ func clientDisplayName(clientID string, secret []byte) string {
 	return "MCP: " + name
 }
 
-func normalizeScope(raw string) (string, error) {
-	if strings.TrimSpace(raw) == "" {
-		return strings.Join(supportedScopes, " "), nil
+// scopesOfResource is the scopes of the resource a token is bound to, given as the resource identifier
+// (the base URL and the resource's path).
+func scopesOfResource(identifier string) []string {
+	identifier = strings.TrimSuffix(identifier, "/")
+	// The longest path first: "/mcp/planner" also ends with no "/mcp", but be explicit about it.
+	for _, resource := range slices.Backward(protectedResources) {
+		if strings.HasSuffix(identifier, resource.Path) {
+			return resource.Scopes
+		}
 	}
-	granted := make([]string, 0, len(supportedScopes))
+	return protectedResources[0].Scopes
+}
+
+func normalizeScope(raw string, supported []string) (string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return strings.Join(supported, " "), nil
+	}
+	granted := make([]string, 0, len(supported))
 	for _, scope := range strings.Fields(raw) {
-		if !slices.Contains(supportedScopes, scope) {
+		if !slices.Contains(supported, scope) {
 			return "", errors.Errorf("unsupported scope: %q", scope)
 		}
 		if !slices.Contains(granted, scope) {

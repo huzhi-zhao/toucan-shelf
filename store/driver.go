@@ -177,6 +177,9 @@ type Driver interface {
 	UpdatePlannerTodo(ctx context.Context, update *UpdatePlannerTodo) (*PlannerTodo, error)
 	DeletePlannerTodo(ctx context.Context, id int32) error
 	ListPlannerTodoDeletions(ctx context.Context, creatorID int32, since int64) ([]*PlannerTodoDeletion, error)
+	ListPlannerLibraryExercises(ctx context.Context, creatorID int32) ([]*PlannerLibraryExercise, error)
+	ListPlannerConventions(ctx context.Context, creatorID int32) ([]*PlannerConvention, error)
+	SyncPlannerLibrary(ctx context.Context, creatorID int32, exercises []*PlannerLibraryExercise, conventions []*PlannerConvention, dryRun bool) (*PlannerLibraryDiff, error)
 	ListPlannerTodoTags(ctx context.Context, creatorID int32) ([]string, error)
 	CreatePlannerNote(ctx context.Context, create *PlannerNote) (*PlannerNote, error)
 	ListPlannerNotes(ctx context.Context, find *FindPlannerNote) ([]*PlannerNote, error)

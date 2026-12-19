@@ -470,3 +470,57 @@ func (s *Store) DeletePlannerNote(ctx context.Context, id int32) error {
 func (s *Store) ImportPlanner(ctx context.Context, data *PlannerImport) error {
 	return s.driver.ImportPlanner(ctx, data)
 }
+
+// PlannerLibraryExercise is one entry of a user's exercise library, synced from the knowledge base. The
+// guide document (DocUID) is its identity. Everything but SyncTs comes from the syncing side.
+type PlannerLibraryExercise struct {
+	CreatorID    int32
+	DocUID       string
+	Name         string
+	Aliases      []string
+	Category     string
+	Group        string
+	Locations    []string
+	Equipment    []string
+	Status       string
+	AgentSummary string
+	SourceURL    string
+	ContentHash  string
+	SyncTs       int64
+}
+
+// PlannerConvention is a user's planning rules for one domain, written for an agent to read.
+type PlannerConvention struct {
+	CreatorID  int32
+	Domain     string
+	Content    string
+	SourceURLs []string
+	SyncTs     int64
+}
+
+// PlannerLibraryDiff is what a library sync did, or with DryRun would do.
+type PlannerLibraryDiff struct {
+	Created   []*PlannerLibraryExercise
+	Updated   []*PlannerLibraryExercise
+	Deleted   []*PlannerLibraryExercise
+	Unchanged int32
+}
+
+// ListPlannerLibraryExercises lists the creator's exercise library, ordered by category, group and name.
+func (s *Store) ListPlannerLibraryExercises(ctx context.Context, creatorID int32) ([]*PlannerLibraryExercise, error) {
+	return s.driver.ListPlannerLibraryExercises(ctx, creatorID)
+}
+
+// ListPlannerConventions lists the creator's planning conventions, ordered by domain.
+func (s *Store) ListPlannerConventions(ctx context.Context, creatorID int32) ([]*PlannerConvention, error) {
+	return s.driver.ListPlannerConventions(ctx, creatorID)
+}
+
+// SyncPlannerLibrary replaces the creator's whole library with the given exercises and conventions in one
+// transaction: new ones are created, changed ones updated, and ones missing from the lists deleted. An entry
+// that differs in nothing is not written. With dryRun nothing is written and the diff is only reported.
+func (s *Store) SyncPlannerLibrary(
+	ctx context.Context, creatorID int32, exercises []*PlannerLibraryExercise, conventions []*PlannerConvention, dryRun bool,
+) (*PlannerLibraryDiff, error) {
+	return s.driver.SyncPlannerLibrary(ctx, creatorID, exercises, conventions, dryRun)
+}

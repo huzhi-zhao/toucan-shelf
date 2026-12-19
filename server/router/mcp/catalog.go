@@ -56,15 +56,24 @@ type registeredOperation struct {
 var wordBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 
 func buildCuratedTools(registry map[string]*openAPIOperation) ([]*sdkmcp.Tool, map[string]*registeredOperation, error) {
-	tools := make([]*sdkmcp.Tool, 0, len(curatedOperationIDs))
+	return buildTools(registry, curatedOperationIDs, nil)
+}
+
+// buildTools builds one tool per operation ID, named by toolNameFromOperationID unless names gives it another.
+func buildTools(registry map[string]*openAPIOperation, operationIDs []string, names map[string]string) ([]*sdkmcp.Tool, map[string]*registeredOperation, error) {
+	tools := make([]*sdkmcp.Tool, 0, len(operationIDs))
 	operations := map[string]*registeredOperation{}
-	for _, operationID := range curatedOperationIDs {
+	for _, operationID := range operationIDs {
 		operation, ok := registry[operationID]
 		if !ok {
 			return nil, nil, errors.Errorf("curated OpenAPI operation %q not found", operationID)
 		}
 
 		tool, registered := buildToolFromOperation(operation)
+		if name, renamed := names[operationID]; renamed {
+			tool.Name, tool.Title, tool.Annotations = name, titleFromToolName(name), annotationsForOperation(operation, titleFromToolName(name))
+			registered.ToolName = name
+		}
 		if _, exists := operations[tool.Name]; exists {
 			return nil, nil, errors.Errorf("duplicate MCP tool name %q", tool.Name)
 		}

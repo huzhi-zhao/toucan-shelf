@@ -29,6 +29,10 @@ const (
 	PlannerService_EnableHabitDraft_FullMethodName      = "/memos.api.v1.PlannerService/EnableHabitDraft"
 	PlannerService_ListPlannerEntries_FullMethodName    = "/memos.api.v1.PlannerService/ListPlannerEntries"
 	PlannerService_GetWeekProgress_FullMethodName       = "/memos.api.v1.PlannerService/GetWeekProgress"
+	PlannerService_SyncPlannerLibrary_FullMethodName    = "/memos.api.v1.PlannerService/SyncPlannerLibrary"
+	PlannerService_ListExercises_FullMethodName         = "/memos.api.v1.PlannerService/ListExercises"
+	PlannerService_BatchGetExercises_FullMethodName     = "/memos.api.v1.PlannerService/BatchGetExercises"
+	PlannerService_GetPlannerConventions_FullMethodName = "/memos.api.v1.PlannerService/GetPlannerConventions"
 	PlannerService_ListOpenTodos_FullMethodName         = "/memos.api.v1.PlannerService/ListOpenTodos"
 	PlannerService_ListTodoChanges_FullMethodName       = "/memos.api.v1.PlannerService/ListTodoChanges"
 	PlannerService_ListTodoTags_FullMethodName          = "/memos.api.v1.PlannerService/ListTodoTags"
@@ -97,6 +101,28 @@ type PlannerServiceClient interface {
 	// It reports facts only: what was planned, what was checked in, and the
 	// week's notes. Whether a week passed is for the caller to judge.
 	GetWeekProgress(ctx context.Context, in *GetWeekProgressRequest, opts ...grpc.CallOption) (*GetWeekProgressResponse, error)
+	// SyncPlannerLibrary replaces the caller's whole exercise library and planning
+	// conventions with the given ones, in one transaction: entries (matched by
+	// doc) that are new are created, changed ones updated, and ones missing from
+	// the request deleted. Deleting only removes the library entry; check-ins and
+	// plans that link the guide keep their doc. One invalid doc rejects the whole
+	// request. Sending the same request twice reports everything unchanged.
+	//
+	// It is for the side that reads the knowledge base and summarizes it (a
+	// coding agent). Only a personal access token or a login session can call it;
+	// an MCP token cannot.
+	SyncPlannerLibrary(ctx context.Context, in *SyncPlannerLibraryRequest, opts ...grpc.CallOption) (*SyncPlannerLibraryResponse, error)
+	// ListExercises lists the caller's exercise library, filtered, ordered by
+	// category, group and name.
+	ListExercises(ctx context.Context, in *ListExercisesRequest, opts ...grpc.CallOption) (*ListExercisesResponse, error)
+	// BatchGetExercises returns the library entries of the given guide documents,
+	// with their agent summaries, at most 20 at a time. A doc not in the library
+	// is left out.
+	BatchGetExercises(ctx context.Context, in *BatchGetExercisesRequest, opts ...grpc.CallOption) (*BatchGetExercisesResponse, error)
+	// GetPlannerConventions returns the caller's planning conventions of one
+	// domain (for now only "workout"): rules written for an agent to follow when
+	// planning. NOT_FOUND when none was synced.
+	GetPlannerConventions(ctx context.Context, in *GetPlannerConventionsRequest, opts ...grpc.CallOption) (*PlannerConventions, error)
 	// ListOpenTodos returns every active todo, dated or not, ordered by date with
 	// undated ones last.
 	ListOpenTodos(ctx context.Context, in *ListOpenTodosRequest, opts ...grpc.CallOption) (*ListOpenTodosResponse, error)
@@ -263,6 +289,46 @@ func (c *plannerServiceClient) GetWeekProgress(ctx context.Context, in *GetWeekP
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetWeekProgressResponse)
 	err := c.cc.Invoke(ctx, PlannerService_GetWeekProgress_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *plannerServiceClient) SyncPlannerLibrary(ctx context.Context, in *SyncPlannerLibraryRequest, opts ...grpc.CallOption) (*SyncPlannerLibraryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncPlannerLibraryResponse)
+	err := c.cc.Invoke(ctx, PlannerService_SyncPlannerLibrary_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *plannerServiceClient) ListExercises(ctx context.Context, in *ListExercisesRequest, opts ...grpc.CallOption) (*ListExercisesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListExercisesResponse)
+	err := c.cc.Invoke(ctx, PlannerService_ListExercises_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *plannerServiceClient) BatchGetExercises(ctx context.Context, in *BatchGetExercisesRequest, opts ...grpc.CallOption) (*BatchGetExercisesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchGetExercisesResponse)
+	err := c.cc.Invoke(ctx, PlannerService_BatchGetExercises_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *plannerServiceClient) GetPlannerConventions(ctx context.Context, in *GetPlannerConventionsRequest, opts ...grpc.CallOption) (*PlannerConventions, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlannerConventions)
+	err := c.cc.Invoke(ctx, PlannerService_GetPlannerConventions_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -506,6 +572,28 @@ type PlannerServiceServer interface {
 	// It reports facts only: what was planned, what was checked in, and the
 	// week's notes. Whether a week passed is for the caller to judge.
 	GetWeekProgress(context.Context, *GetWeekProgressRequest) (*GetWeekProgressResponse, error)
+	// SyncPlannerLibrary replaces the caller's whole exercise library and planning
+	// conventions with the given ones, in one transaction: entries (matched by
+	// doc) that are new are created, changed ones updated, and ones missing from
+	// the request deleted. Deleting only removes the library entry; check-ins and
+	// plans that link the guide keep their doc. One invalid doc rejects the whole
+	// request. Sending the same request twice reports everything unchanged.
+	//
+	// It is for the side that reads the knowledge base and summarizes it (a
+	// coding agent). Only a personal access token or a login session can call it;
+	// an MCP token cannot.
+	SyncPlannerLibrary(context.Context, *SyncPlannerLibraryRequest) (*SyncPlannerLibraryResponse, error)
+	// ListExercises lists the caller's exercise library, filtered, ordered by
+	// category, group and name.
+	ListExercises(context.Context, *ListExercisesRequest) (*ListExercisesResponse, error)
+	// BatchGetExercises returns the library entries of the given guide documents,
+	// with their agent summaries, at most 20 at a time. A doc not in the library
+	// is left out.
+	BatchGetExercises(context.Context, *BatchGetExercisesRequest) (*BatchGetExercisesResponse, error)
+	// GetPlannerConventions returns the caller's planning conventions of one
+	// domain (for now only "workout"): rules written for an agent to follow when
+	// planning. NOT_FOUND when none was synced.
+	GetPlannerConventions(context.Context, *GetPlannerConventionsRequest) (*PlannerConventions, error)
 	// ListOpenTodos returns every active todo, dated or not, ordered by date with
 	// undated ones last.
 	ListOpenTodos(context.Context, *ListOpenTodosRequest) (*ListOpenTodosResponse, error)
@@ -614,6 +702,18 @@ func (UnimplementedPlannerServiceServer) ListPlannerEntries(context.Context, *Li
 }
 func (UnimplementedPlannerServiceServer) GetWeekProgress(context.Context, *GetWeekProgressRequest) (*GetWeekProgressResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetWeekProgress not implemented")
+}
+func (UnimplementedPlannerServiceServer) SyncPlannerLibrary(context.Context, *SyncPlannerLibraryRequest) (*SyncPlannerLibraryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncPlannerLibrary not implemented")
+}
+func (UnimplementedPlannerServiceServer) ListExercises(context.Context, *ListExercisesRequest) (*ListExercisesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListExercises not implemented")
+}
+func (UnimplementedPlannerServiceServer) BatchGetExercises(context.Context, *BatchGetExercisesRequest) (*BatchGetExercisesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchGetExercises not implemented")
+}
+func (UnimplementedPlannerServiceServer) GetPlannerConventions(context.Context, *GetPlannerConventionsRequest) (*PlannerConventions, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPlannerConventions not implemented")
 }
 func (UnimplementedPlannerServiceServer) ListOpenTodos(context.Context, *ListOpenTodosRequest) (*ListOpenTodosResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListOpenTodos not implemented")
@@ -851,6 +951,78 @@ func _PlannerService_GetWeekProgress_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PlannerServiceServer).GetWeekProgress(ctx, req.(*GetWeekProgressRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlannerService_SyncPlannerLibrary_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncPlannerLibraryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlannerServiceServer).SyncPlannerLibrary(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlannerService_SyncPlannerLibrary_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlannerServiceServer).SyncPlannerLibrary(ctx, req.(*SyncPlannerLibraryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlannerService_ListExercises_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListExercisesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlannerServiceServer).ListExercises(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlannerService_ListExercises_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlannerServiceServer).ListExercises(ctx, req.(*ListExercisesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlannerService_BatchGetExercises_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchGetExercisesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlannerServiceServer).BatchGetExercises(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlannerService_BatchGetExercises_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlannerServiceServer).BatchGetExercises(ctx, req.(*BatchGetExercisesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PlannerService_GetPlannerConventions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPlannerConventionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PlannerServiceServer).GetPlannerConventions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PlannerService_GetPlannerConventions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PlannerServiceServer).GetPlannerConventions(ctx, req.(*GetPlannerConventionsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1239,6 +1411,22 @@ var PlannerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetWeekProgress",
 			Handler:    _PlannerService_GetWeekProgress_Handler,
+		},
+		{
+			MethodName: "SyncPlannerLibrary",
+			Handler:    _PlannerService_SyncPlannerLibrary_Handler,
+		},
+		{
+			MethodName: "ListExercises",
+			Handler:    _PlannerService_ListExercises_Handler,
+		},
+		{
+			MethodName: "BatchGetExercises",
+			Handler:    _PlannerService_BatchGetExercises_Handler,
+		},
+		{
+			MethodName: "GetPlannerConventions",
+			Handler:    _PlannerService_GetPlannerConventions_Handler,
 		},
 		{
 			MethodName: "ListOpenTodos",

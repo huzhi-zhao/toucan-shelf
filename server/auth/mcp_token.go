@@ -34,6 +34,12 @@ const (
 
 	// MCPScopeWrite grants document-mutating tools.
 	MCPScopeWrite = "mcp:write"
+
+	// PlannerScopeRead grants the planner endpoint's read-only tools.
+	PlannerScopeRead = "planner:read"
+
+	// PlannerScopeWrite grants the planner endpoint's tools that change todos and planned workouts.
+	PlannerScopeWrite = "planner:write"
 )
 
 // MCPAccessTokenClaims contains claims for MCP OAuth access tokens.

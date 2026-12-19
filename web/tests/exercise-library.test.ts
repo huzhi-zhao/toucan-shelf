@@ -1,36 +1,62 @@
+import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { groupGuides, guideMatches, guideOf } from "@/utils/exerciseLibrary";
+import { LibraryExerciseSchema } from "@/types/proto/api/v1/planner_service_pb";
+import { type ExerciseGuide, groupGuides, guideMatches, guideOfExercise } from "@/utils/exerciseLibrary";
 
-const doc = (name: string, title: string, frontmatter: string) => ({ name, title, content: `---\n${frontmatter}\n---\n# ${title}\n` });
+const guide = (title: string, group: string, status = "candidate"): ExerciseGuide => ({
+  name: `memos/${title}`,
+  title,
+  group,
+  aliases: [],
+  category: "strength",
+  locations: [],
+  equipment: [],
+  status,
+  summary: "",
+  sourceUrl: "",
+});
 
 describe("exercise library", () => {
-  it("reads a guide's group and aliases from its frontmatter", () => {
-    const guide = guideOf(doc("memos/a", "臀推", 'kind: exercise\ngroup: 腿臀\naliases: ["Bench hip thrust", "Hip thrust"]'));
-    expect(guide).toEqual({ name: "memos/a", title: "臀推", group: "腿臀", aliases: ["Bench hip thrust", "Hip thrust"] });
+  it("reads a library entry as a guide, a missing status as candidate", () => {
+    const entry = create(LibraryExerciseSchema, {
+      doc: "memos/a",
+      name: "Hip thrust",
+      aliases: ["臀推"],
+      category: "strength",
+      group: "腿臀",
+    });
+    expect(guideOfExercise(entry)).toMatchObject({
+      name: "memos/a",
+      title: "Hip thrust",
+      aliases: ["臀推"],
+      group: "腿臀",
+      status: "candidate",
+    });
   });
 
-  it("accepts a block list of aliases and a guide with no group", () => {
-    const guide = guideOf(doc("memos/b", "平板支撑", "kind: exercise\naliases:\n  - Plank"));
-    expect(guide).toMatchObject({ group: "", aliases: ["Plank"] });
-  });
-
-  it("is not a guide without kind: exercise", () => {
-    expect(guideOf(doc("memos/c", "周计划", "kind: plan"))).toBeUndefined();
-    expect(guideOf({ name: "memos/d", title: "随笔", content: "提到 kind: exercise 但没有 frontmatter" })).toBeUndefined();
-  });
-
-  it("searches titles and aliases, ignoring case", () => {
-    const guide = { name: "memos/a", title: "单臂哑铃划船", group: "拉", aliases: ["One-arm dumbbell row", "Single-arm dumbbell row"] };
-    expect(guideMatches(guide, "划船")).toBe(true);
-    expect(guideMatches(guide, "SINGLE-ARM")).toBe(true);
-    expect(guideMatches(guide, "深蹲")).toBe(false);
-    expect(guideMatches(guide, "  ")).toBe(true);
+  it("matches a search against the name or an alias, ignoring case", () => {
+    const row = { ...guide("Single-arm row", "拉"), aliases: ["单臂划船"] };
+    expect(guideMatches(row, "划船")).toBe(true);
+    expect(guideMatches(row, "SINGLE-ARM")).toBe(true);
+    expect(guideMatches(row, "深蹲")).toBe(false);
+    expect(guideMatches(row, "  ")).toBe(true);
   });
 
   it("orders the known groups first, other groups after, ungrouped last", () => {
-    const g = (title: string, group: string) => ({ name: `memos/${title}`, title, group, aliases: [] });
-    const groups = groupGuides([g("卷腹", "核心"), g("热身", ""), g("划船", "拉"), g("臀推", "腿臀"), g("拉伸", "放松"), g("深蹲", "腿臀")]);
+    const groups = groupGuides([
+      guide("卷腹", "核心"),
+      guide("热身", ""),
+      guide("划船", "拉"),
+      guide("臀推", "腿臀"),
+      guide("拉伸", "放松"),
+      guide("深蹲", "腿臀"),
+    ]);
     expect(groups.map((x) => x.group)).toEqual(["腿臀", "拉", "核心", "放松", ""]);
-    expect(groups[0].guides.map((x) => x.title)).toHaveLength(2);
+    expect(groups[0].guides).toHaveLength(2);
+  });
+
+  it("puts the exercises to avoid last within a group", () => {
+    const [legs] = groupGuides([guide("A 深蹲", "腿臀", "avoid"), guide("B 臀推", "腿臀", "selected"), guide("C 腿弯举", "腿臀")]);
+    expect(legs.guides.map((x) => x.title)).toEqual(["B 臀推", "C 腿弯举", "A 深蹲"]);
   });
 });

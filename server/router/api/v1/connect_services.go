@@ -1135,6 +1135,38 @@ func (s *ConnectServiceHandler) ListPlannerEntries(ctx context.Context, req *con
 	return connect.NewResponse(resp), nil
 }
 
+func (s *ConnectServiceHandler) SyncPlannerLibrary(ctx context.Context, req *connect.Request[v1pb.SyncPlannerLibraryRequest]) (*connect.Response[v1pb.SyncPlannerLibraryResponse], error) {
+	resp, err := s.APIV1Service.SyncPlannerLibrary(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (s *ConnectServiceHandler) ListExercises(ctx context.Context, req *connect.Request[v1pb.ListExercisesRequest]) (*connect.Response[v1pb.ListExercisesResponse], error) {
+	resp, err := s.APIV1Service.ListExercises(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (s *ConnectServiceHandler) BatchGetExercises(ctx context.Context, req *connect.Request[v1pb.BatchGetExercisesRequest]) (*connect.Response[v1pb.BatchGetExercisesResponse], error) {
+	resp, err := s.APIV1Service.BatchGetExercises(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (s *ConnectServiceHandler) GetPlannerConventions(ctx context.Context, req *connect.Request[v1pb.GetPlannerConventionsRequest]) (*connect.Response[v1pb.PlannerConventions], error) {
+	resp, err := s.APIV1Service.GetPlannerConventions(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
 func (s *ConnectServiceHandler) ListTodoChanges(ctx context.Context, req *connect.Request[v1pb.ListTodoChangesRequest]) (*connect.Response[v1pb.ListTodoChangesResponse], error) {
 	resp, err := s.APIV1Service.ListTodoChanges(ctx, req.Msg)
 	if err != nil {

@@ -14,6 +14,7 @@ export const MOBILE_ROUTES = {
   PLAN: "/plan",
   PLAN_SETTINGS: "/plan/settings",
   PLAN_IMPORT: "/plan/import",
+  PLAN_LIBRARY: "/plan/settings/library",
   PLAN_VERSION: "/plan/settings/version",
   SEARCH: "/search",
   ME: "/me",
