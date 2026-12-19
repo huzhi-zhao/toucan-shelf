@@ -96,6 +96,43 @@ service PlannerService {
     option (google.api.http) = {get: "/api/v1/planner/weekProgress"};
   }
 
+  // SyncPlannerLibrary replaces the caller's whole exercise library and planning
+  // conventions with the given ones, in one transaction: entries (matched by
+  // doc) that are new are created, changed ones updated, and ones missing from
+  // the request deleted. Deleting only removes the library entry; check-ins and
+  // plans that link the guide keep their doc. One invalid doc rejects the whole
+  // request. Sending the same request twice reports everything unchanged.
+  //
+  // It is for the side that reads the knowledge base and summarizes it (a
+  // coding agent). Only a personal access token or a login session can call it;
+  // an MCP token cannot.
+  rpc SyncPlannerLibrary(SyncPlannerLibraryRequest) returns (SyncPlannerLibraryResponse) {
+    option (google.api.http) = {
+      put: "/api/v1/planner/library"
+      body: "*"
+    };
+  }
+
+  // ListExercises lists the caller's exercise library, filtered, ordered by
+  // category, group and name.
+  rpc ListExercises(ListExercisesRequest) returns (ListExercisesResponse) {
+    option (google.api.http) = {get: "/api/v1/planner/exercises"};
+  }
+
+  // BatchGetExercises returns the library entries of the given guide documents,
+  // with their agent summaries, at most 20 at a time. A doc not in the library
+  // is left out.
+  rpc BatchGetExercises(BatchGetExercisesRequest) returns (BatchGetExercisesResponse) {
+    option (google.api.http) = {get: "/api/v1/planner/exercises:batchGet"};
+  }
+
+  // GetPlannerConventions returns the caller's planning conventions of one
+  // domain (for now only "workout"): rules written for an agent to follow when
+  // planning. NOT_FOUND when none was synced.
+  rpc GetPlannerConventions(GetPlannerConventionsRequest) returns (PlannerConventions) {
+    option (google.api.http) = {get: "/api/v1/planner/conventions/{domain}"};
+  }
+
   // ListOpenTodos returns every active todo, dated or not, ordered by date with
   // undated ones last.
   rpc ListOpenTodos(ListOpenTodosRequest) returns (ListOpenTodosResponse) {
@@ -971,4 +1008,137 @@ message WeekHabitTodo {
 
   // Who last set planned_workout; unspecified when there is none.
   Todo.Source planned_workout_source = 8;
+}
+
+// One exercise of the exercise library, synced from the knowledge base. The
+// fields are read-only in the app: change the guide and sync again.
+message LibraryExercise {
+  // The exercise's guide document, memos/{uid}. It is the exercise's identity.
+  string doc = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // The English name, as it is written in check-ins. Required, at most 100
+  // characters.
+  string name = 2 [(google.api.field_behavior) = REQUIRED];
+
+  // Other names (Chinese name, other spellings) for matching, at most 10.
+  repeated string aliases = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // One of "strength", "stretch", "yoga".
+  string category = 4 [(google.api.field_behavior) = REQUIRED];
+
+  // A muscle group such as "腿臀", "推", "拉", "核心". May be empty for
+  // stretches and yoga.
+  string group = 5 [(google.api.field_behavior) = OPTIONAL];
+
+  // Where it can be done: "gym" and/or "bedroom".
+  repeated string locations = 6 [(google.api.field_behavior) = OPTIONAL];
+
+  // The equipment it uses, free text such as "dumbbell", at most 10.
+  repeated string equipment = 7 [(google.api.field_behavior) = OPTIONAL];
+
+  // One of "selected" (in the current plan), "preferred", "candidate" or
+  // "avoid" (not for now). "candidate" when unset.
+  string status = 8 [(google.api.field_behavior) = OPTIONAL];
+
+  // A short note for an agent: key points, common mistakes, cautions, the
+  // starting amount and how to add to it. Plain text or simple Markdown, at
+  // most 800 characters. The server stores it as given.
+  string agent_summary = 9 [(google.api.field_behavior) = OPTIONAL];
+
+  // A link to the guide in the knowledge base, at most 500 characters.
+  string source_url = 10 [(google.api.field_behavior) = OPTIONAL];
+
+  // A hash the syncing side computed over the source, at most 100 characters.
+  string content_hash = 11 [(google.api.field_behavior) = OPTIONAL];
+
+  // When the entry was last written by a sync. Output only.
+  google.protobuf.Timestamp sync_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// The planning rules of one domain, written for an agent to read.
+message PlannerConventions {
+  // The domain. Only "workout" for now.
+  string domain = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Markdown, at most 4096 bytes.
+  string content = 2 [(google.api.field_behavior) = REQUIRED];
+
+  // Links to the knowledge-base documents it was written from, at most 20.
+  repeated string source_urls = 3 [(google.api.field_behavior) = OPTIONAL];
+
+  // When it was last written by a sync. Output only.
+  google.protobuf.Timestamp sync_time = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message SyncPlannerLibraryRequest {
+  // The whole library: what is not listed is deleted. At most 500.
+  repeated LibraryExercise exercises = 1 [(google.api.field_behavior) = OPTIONAL];
+
+  // The whole set of conventions, one per domain: what is not listed is
+  // deleted.
+  repeated PlannerConventions conventions = 2 [(google.api.field_behavior) = OPTIONAL];
+
+  // Report what would change without writing it.
+  bool dry_run = 3 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message SyncPlannerLibraryResponse {
+  // New entries, as they were or would be written.
+  repeated LibraryExerciseRef created = 1;
+  // Changed entries.
+  repeated LibraryExerciseRef updated = 2;
+  // Removed entries.
+  repeated LibraryExerciseRef deleted = 3;
+  // How many entries needed no write.
+  int32 unchanged = 4;
+  // Whether this was a dry run: nothing was written.
+  bool dry_run = 5;
+}
+
+// An entry of the library by its guide and name.
+message LibraryExerciseRef {
+  string doc = 1;
+  string name = 2;
+}
+
+message ListExercisesRequest {
+  // Only this category: "strength", "stretch" or "yoga".
+  string category = 1 [(google.api.field_behavior) = OPTIONAL];
+  // Only this group.
+  string group = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Only exercises that can be done here: "gym" or "bedroom".
+  string location = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Only this status.
+  string status = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Keep agent_summary in the entries. Off by default: the summaries are the
+  // bulk of the library.
+  bool include_summary = 5 [(google.api.field_behavior) = OPTIONAL];
+  // At most 100 per page. 100 when unset.
+  int32 page_size = 6 [(google.api.field_behavior) = OPTIONAL];
+  // The next_page_token of the previous page.
+  string page_token = 7 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListExercisesResponse {
+  repeated LibraryExercise exercises = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+  // The time of the latest sync that wrote an entry or a convention, unset when
+  // nothing was ever synced.
+  google.protobuf.Timestamp last_sync_time = 3;
+}
+
+message BatchGetExercisesRequest {
+  // Guide documents, memos/{uid}, at most 20.
+  repeated string docs = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message BatchGetExercisesResponse {
+  // With agent_summary.
+  repeated LibraryExercise exercises = 1;
+}
+
+message GetPlannerConventionsRequest {
+  // The domain, "workout".
+  string domain = 1 [(google.api.field_behavior) = REQUIRED];
 }

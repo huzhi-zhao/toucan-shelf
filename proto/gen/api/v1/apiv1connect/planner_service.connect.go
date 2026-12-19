@@ -61,6 +61,18 @@ const (
 	// PlannerServiceGetWeekProgressProcedure is the fully-qualified name of the PlannerService's
 	// GetWeekProgress RPC.
 	PlannerServiceGetWeekProgressProcedure = "/memos.api.v1.PlannerService/GetWeekProgress"
+	// PlannerServiceSyncPlannerLibraryProcedure is the fully-qualified name of the PlannerService's
+	// SyncPlannerLibrary RPC.
+	PlannerServiceSyncPlannerLibraryProcedure = "/memos.api.v1.PlannerService/SyncPlannerLibrary"
+	// PlannerServiceListExercisesProcedure is the fully-qualified name of the PlannerService's
+	// ListExercises RPC.
+	PlannerServiceListExercisesProcedure = "/memos.api.v1.PlannerService/ListExercises"
+	// PlannerServiceBatchGetExercisesProcedure is the fully-qualified name of the PlannerService's
+	// BatchGetExercises RPC.
+	PlannerServiceBatchGetExercisesProcedure = "/memos.api.v1.PlannerService/BatchGetExercises"
+	// PlannerServiceGetPlannerConventionsProcedure is the fully-qualified name of the PlannerService's
+	// GetPlannerConventions RPC.
+	PlannerServiceGetPlannerConventionsProcedure = "/memos.api.v1.PlannerService/GetPlannerConventions"
 	// PlannerServiceListOpenTodosProcedure is the fully-qualified name of the PlannerService's
 	// ListOpenTodos RPC.
 	PlannerServiceListOpenTodosProcedure = "/memos.api.v1.PlannerService/ListOpenTodos"
@@ -154,6 +166,28 @@ type PlannerServiceClient interface {
 	// It reports facts only: what was planned, what was checked in, and the
 	// week's notes. Whether a week passed is for the caller to judge.
 	GetWeekProgress(context.Context, *connect.Request[v1.GetWeekProgressRequest]) (*connect.Response[v1.GetWeekProgressResponse], error)
+	// SyncPlannerLibrary replaces the caller's whole exercise library and planning
+	// conventions with the given ones, in one transaction: entries (matched by
+	// doc) that are new are created, changed ones updated, and ones missing from
+	// the request deleted. Deleting only removes the library entry; check-ins and
+	// plans that link the guide keep their doc. One invalid doc rejects the whole
+	// request. Sending the same request twice reports everything unchanged.
+	//
+	// It is for the side that reads the knowledge base and summarizes it (a
+	// coding agent). Only a personal access token or a login session can call it;
+	// an MCP token cannot.
+	SyncPlannerLibrary(context.Context, *connect.Request[v1.SyncPlannerLibraryRequest]) (*connect.Response[v1.SyncPlannerLibraryResponse], error)
+	// ListExercises lists the caller's exercise library, filtered, ordered by
+	// category, group and name.
+	ListExercises(context.Context, *connect.Request[v1.ListExercisesRequest]) (*connect.Response[v1.ListExercisesResponse], error)
+	// BatchGetExercises returns the library entries of the given guide documents,
+	// with their agent summaries, at most 20 at a time. A doc not in the library
+	// is left out.
+	BatchGetExercises(context.Context, *connect.Request[v1.BatchGetExercisesRequest]) (*connect.Response[v1.BatchGetExercisesResponse], error)
+	// GetPlannerConventions returns the caller's planning conventions of one
+	// domain (for now only "workout"): rules written for an agent to follow when
+	// planning. NOT_FOUND when none was synced.
+	GetPlannerConventions(context.Context, *connect.Request[v1.GetPlannerConventionsRequest]) (*connect.Response[v1.PlannerConventions], error)
 	// ListOpenTodos returns every active todo, dated or not, ordered by date with
 	// undated ones last.
 	ListOpenTodos(context.Context, *connect.Request[v1.ListOpenTodosRequest]) (*connect.Response[v1.ListOpenTodosResponse], error)
@@ -293,6 +327,30 @@ func NewPlannerServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(plannerServiceMethods.ByName("GetWeekProgress")),
 			connect.WithClientOptions(opts...),
 		),
+		syncPlannerLibrary: connect.NewClient[v1.SyncPlannerLibraryRequest, v1.SyncPlannerLibraryResponse](
+			httpClient,
+			baseURL+PlannerServiceSyncPlannerLibraryProcedure,
+			connect.WithSchema(plannerServiceMethods.ByName("SyncPlannerLibrary")),
+			connect.WithClientOptions(opts...),
+		),
+		listExercises: connect.NewClient[v1.ListExercisesRequest, v1.ListExercisesResponse](
+			httpClient,
+			baseURL+PlannerServiceListExercisesProcedure,
+			connect.WithSchema(plannerServiceMethods.ByName("ListExercises")),
+			connect.WithClientOptions(opts...),
+		),
+		batchGetExercises: connect.NewClient[v1.BatchGetExercisesRequest, v1.BatchGetExercisesResponse](
+			httpClient,
+			baseURL+PlannerServiceBatchGetExercisesProcedure,
+			connect.WithSchema(plannerServiceMethods.ByName("BatchGetExercises")),
+			connect.WithClientOptions(opts...),
+		),
+		getPlannerConventions: connect.NewClient[v1.GetPlannerConventionsRequest, v1.PlannerConventions](
+			httpClient,
+			baseURL+PlannerServiceGetPlannerConventionsProcedure,
+			connect.WithSchema(plannerServiceMethods.ByName("GetPlannerConventions")),
+			connect.WithClientOptions(opts...),
+		),
 		listOpenTodos: connect.NewClient[v1.ListOpenTodosRequest, v1.ListOpenTodosResponse](
 			httpClient,
 			baseURL+PlannerServiceListOpenTodosProcedure,
@@ -421,6 +479,10 @@ type plannerServiceClient struct {
 	enableHabitDraft      *connect.Client[v1.EnableHabitDraftRequest, v1.HabitVersion]
 	listPlannerEntries    *connect.Client[v1.ListPlannerEntriesRequest, v1.ListPlannerEntriesResponse]
 	getWeekProgress       *connect.Client[v1.GetWeekProgressRequest, v1.GetWeekProgressResponse]
+	syncPlannerLibrary    *connect.Client[v1.SyncPlannerLibraryRequest, v1.SyncPlannerLibraryResponse]
+	listExercises         *connect.Client[v1.ListExercisesRequest, v1.ListExercisesResponse]
+	batchGetExercises     *connect.Client[v1.BatchGetExercisesRequest, v1.BatchGetExercisesResponse]
+	getPlannerConventions *connect.Client[v1.GetPlannerConventionsRequest, v1.PlannerConventions]
 	listOpenTodos         *connect.Client[v1.ListOpenTodosRequest, v1.ListOpenTodosResponse]
 	listTodoChanges       *connect.Client[v1.ListTodoChangesRequest, v1.ListTodoChangesResponse]
 	listTodoTags          *connect.Client[v1.ListTodoTagsRequest, v1.ListTodoTagsResponse]
@@ -485,6 +547,26 @@ func (c *plannerServiceClient) ListPlannerEntries(ctx context.Context, req *conn
 // GetWeekProgress calls memos.api.v1.PlannerService.GetWeekProgress.
 func (c *plannerServiceClient) GetWeekProgress(ctx context.Context, req *connect.Request[v1.GetWeekProgressRequest]) (*connect.Response[v1.GetWeekProgressResponse], error) {
 	return c.getWeekProgress.CallUnary(ctx, req)
+}
+
+// SyncPlannerLibrary calls memos.api.v1.PlannerService.SyncPlannerLibrary.
+func (c *plannerServiceClient) SyncPlannerLibrary(ctx context.Context, req *connect.Request[v1.SyncPlannerLibraryRequest]) (*connect.Response[v1.SyncPlannerLibraryResponse], error) {
+	return c.syncPlannerLibrary.CallUnary(ctx, req)
+}
+
+// ListExercises calls memos.api.v1.PlannerService.ListExercises.
+func (c *plannerServiceClient) ListExercises(ctx context.Context, req *connect.Request[v1.ListExercisesRequest]) (*connect.Response[v1.ListExercisesResponse], error) {
+	return c.listExercises.CallUnary(ctx, req)
+}
+
+// BatchGetExercises calls memos.api.v1.PlannerService.BatchGetExercises.
+func (c *plannerServiceClient) BatchGetExercises(ctx context.Context, req *connect.Request[v1.BatchGetExercisesRequest]) (*connect.Response[v1.BatchGetExercisesResponse], error) {
+	return c.batchGetExercises.CallUnary(ctx, req)
+}
+
+// GetPlannerConventions calls memos.api.v1.PlannerService.GetPlannerConventions.
+func (c *plannerServiceClient) GetPlannerConventions(ctx context.Context, req *connect.Request[v1.GetPlannerConventionsRequest]) (*connect.Response[v1.PlannerConventions], error) {
+	return c.getPlannerConventions.CallUnary(ctx, req)
 }
 
 // ListOpenTodos calls memos.api.v1.PlannerService.ListOpenTodos.
@@ -617,6 +699,28 @@ type PlannerServiceHandler interface {
 	// It reports facts only: what was planned, what was checked in, and the
 	// week's notes. Whether a week passed is for the caller to judge.
 	GetWeekProgress(context.Context, *connect.Request[v1.GetWeekProgressRequest]) (*connect.Response[v1.GetWeekProgressResponse], error)
+	// SyncPlannerLibrary replaces the caller's whole exercise library and planning
+	// conventions with the given ones, in one transaction: entries (matched by
+	// doc) that are new are created, changed ones updated, and ones missing from
+	// the request deleted. Deleting only removes the library entry; check-ins and
+	// plans that link the guide keep their doc. One invalid doc rejects the whole
+	// request. Sending the same request twice reports everything unchanged.
+	//
+	// It is for the side that reads the knowledge base and summarizes it (a
+	// coding agent). Only a personal access token or a login session can call it;
+	// an MCP token cannot.
+	SyncPlannerLibrary(context.Context, *connect.Request[v1.SyncPlannerLibraryRequest]) (*connect.Response[v1.SyncPlannerLibraryResponse], error)
+	// ListExercises lists the caller's exercise library, filtered, ordered by
+	// category, group and name.
+	ListExercises(context.Context, *connect.Request[v1.ListExercisesRequest]) (*connect.Response[v1.ListExercisesResponse], error)
+	// BatchGetExercises returns the library entries of the given guide documents,
+	// with their agent summaries, at most 20 at a time. A doc not in the library
+	// is left out.
+	BatchGetExercises(context.Context, *connect.Request[v1.BatchGetExercisesRequest]) (*connect.Response[v1.BatchGetExercisesResponse], error)
+	// GetPlannerConventions returns the caller's planning conventions of one
+	// domain (for now only "workout"): rules written for an agent to follow when
+	// planning. NOT_FOUND when none was synced.
+	GetPlannerConventions(context.Context, *connect.Request[v1.GetPlannerConventionsRequest]) (*connect.Response[v1.PlannerConventions], error)
 	// ListOpenTodos returns every active todo, dated or not, ordered by date with
 	// undated ones last.
 	ListOpenTodos(context.Context, *connect.Request[v1.ListOpenTodosRequest]) (*connect.Response[v1.ListOpenTodosResponse], error)
@@ -750,6 +854,30 @@ func NewPlannerServiceHandler(svc PlannerServiceHandler, opts ...connect.Handler
 		PlannerServiceGetWeekProgressProcedure,
 		svc.GetWeekProgress,
 		connect.WithSchema(plannerServiceMethods.ByName("GetWeekProgress")),
+		connect.WithHandlerOptions(opts...),
+	)
+	plannerServiceSyncPlannerLibraryHandler := connect.NewUnaryHandler(
+		PlannerServiceSyncPlannerLibraryProcedure,
+		svc.SyncPlannerLibrary,
+		connect.WithSchema(plannerServiceMethods.ByName("SyncPlannerLibrary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	plannerServiceListExercisesHandler := connect.NewUnaryHandler(
+		PlannerServiceListExercisesProcedure,
+		svc.ListExercises,
+		connect.WithSchema(plannerServiceMethods.ByName("ListExercises")),
+		connect.WithHandlerOptions(opts...),
+	)
+	plannerServiceBatchGetExercisesHandler := connect.NewUnaryHandler(
+		PlannerServiceBatchGetExercisesProcedure,
+		svc.BatchGetExercises,
+		connect.WithSchema(plannerServiceMethods.ByName("BatchGetExercises")),
+		connect.WithHandlerOptions(opts...),
+	)
+	plannerServiceGetPlannerConventionsHandler := connect.NewUnaryHandler(
+		PlannerServiceGetPlannerConventionsProcedure,
+		svc.GetPlannerConventions,
+		connect.WithSchema(plannerServiceMethods.ByName("GetPlannerConventions")),
 		connect.WithHandlerOptions(opts...),
 	)
 	plannerServiceListOpenTodosHandler := connect.NewUnaryHandler(
@@ -886,6 +1014,14 @@ func NewPlannerServiceHandler(svc PlannerServiceHandler, opts ...connect.Handler
 			plannerServiceListPlannerEntriesHandler.ServeHTTP(w, r)
 		case PlannerServiceGetWeekProgressProcedure:
 			plannerServiceGetWeekProgressHandler.ServeHTTP(w, r)
+		case PlannerServiceSyncPlannerLibraryProcedure:
+			plannerServiceSyncPlannerLibraryHandler.ServeHTTP(w, r)
+		case PlannerServiceListExercisesProcedure:
+			plannerServiceListExercisesHandler.ServeHTTP(w, r)
+		case PlannerServiceBatchGetExercisesProcedure:
+			plannerServiceBatchGetExercisesHandler.ServeHTTP(w, r)
+		case PlannerServiceGetPlannerConventionsProcedure:
+			plannerServiceGetPlannerConventionsHandler.ServeHTTP(w, r)
 		case PlannerServiceListOpenTodosProcedure:
 			plannerServiceListOpenTodosHandler.ServeHTTP(w, r)
 		case PlannerServiceListTodoChangesProcedure:
@@ -967,6 +1103,22 @@ func (UnimplementedPlannerServiceHandler) ListPlannerEntries(context.Context, *c
 
 func (UnimplementedPlannerServiceHandler) GetWeekProgress(context.Context, *connect.Request[v1.GetWeekProgressRequest]) (*connect.Response[v1.GetWeekProgressResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.PlannerService.GetWeekProgress is not implemented"))
+}
+
+func (UnimplementedPlannerServiceHandler) SyncPlannerLibrary(context.Context, *connect.Request[v1.SyncPlannerLibraryRequest]) (*connect.Response[v1.SyncPlannerLibraryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.PlannerService.SyncPlannerLibrary is not implemented"))
+}
+
+func (UnimplementedPlannerServiceHandler) ListExercises(context.Context, *connect.Request[v1.ListExercisesRequest]) (*connect.Response[v1.ListExercisesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.PlannerService.ListExercises is not implemented"))
+}
+
+func (UnimplementedPlannerServiceHandler) BatchGetExercises(context.Context, *connect.Request[v1.BatchGetExercisesRequest]) (*connect.Response[v1.BatchGetExercisesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.PlannerService.BatchGetExercises is not implemented"))
+}
+
+func (UnimplementedPlannerServiceHandler) GetPlannerConventions(context.Context, *connect.Request[v1.GetPlannerConventionsRequest]) (*connect.Response[v1.PlannerConventions], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("memos.api.v1.PlannerService.GetPlannerConventions is not implemented"))
 }
 
 func (UnimplementedPlannerServiceHandler) ListOpenTodos(context.Context, *connect.Request[v1.ListOpenTodosRequest]) (*connect.Response[v1.ListOpenTodosResponse], error) {

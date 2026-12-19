@@ -3851,6 +3851,726 @@ func (x *WeekHabitTodo) GetPlannedWorkoutSource() Todo_Source {
 	return Todo_SOURCE_UNSPECIFIED
 }
 
+// One exercise of the exercise library, synced from the knowledge base. The
+// fields are read-only in the app: change the guide and sync again.
+type LibraryExercise struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The exercise's guide document, memos/{uid}. It is the exercise's identity.
+	Doc string `protobuf:"bytes,1,opt,name=doc,proto3" json:"doc,omitempty"`
+	// The English name, as it is written in check-ins. Required, at most 100
+	// characters.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Other names (Chinese name, other spellings) for matching, at most 10.
+	Aliases []string `protobuf:"bytes,3,rep,name=aliases,proto3" json:"aliases,omitempty"`
+	// One of "strength", "stretch", "yoga".
+	Category string `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`
+	// A muscle group such as "腿臀", "推", "拉", "核心". May be empty for
+	// stretches and yoga.
+	Group string `protobuf:"bytes,5,opt,name=group,proto3" json:"group,omitempty"`
+	// Where it can be done: "gym" and/or "bedroom".
+	Locations []string `protobuf:"bytes,6,rep,name=locations,proto3" json:"locations,omitempty"`
+	// The equipment it uses, free text such as "dumbbell", at most 10.
+	Equipment []string `protobuf:"bytes,7,rep,name=equipment,proto3" json:"equipment,omitempty"`
+	// One of "selected" (in the current plan), "preferred", "candidate" or
+	// "avoid" (not for now). "candidate" when unset.
+	Status string `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
+	// A short note for an agent: key points, common mistakes, cautions, the
+	// starting amount and how to add to it. Plain text or simple Markdown, at
+	// most 800 characters. The server stores it as given.
+	AgentSummary string `protobuf:"bytes,9,opt,name=agent_summary,json=agentSummary,proto3" json:"agent_summary,omitempty"`
+	// A link to the guide in the knowledge base, at most 500 characters.
+	SourceUrl string `protobuf:"bytes,10,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
+	// A hash the syncing side computed over the source, at most 100 characters.
+	ContentHash string `protobuf:"bytes,11,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
+	// When the entry was last written by a sync. Output only.
+	SyncTime      *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=sync_time,json=syncTime,proto3" json:"sync_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibraryExercise) Reset() {
+	*x = LibraryExercise{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryExercise) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryExercise) ProtoMessage() {}
+
+func (x *LibraryExercise) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryExercise.ProtoReflect.Descriptor instead.
+func (*LibraryExercise) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *LibraryExercise) GetDoc() string {
+	if x != nil {
+		return x.Doc
+	}
+	return ""
+}
+
+func (x *LibraryExercise) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LibraryExercise) GetAliases() []string {
+	if x != nil {
+		return x.Aliases
+	}
+	return nil
+}
+
+func (x *LibraryExercise) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *LibraryExercise) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+func (x *LibraryExercise) GetLocations() []string {
+	if x != nil {
+		return x.Locations
+	}
+	return nil
+}
+
+func (x *LibraryExercise) GetEquipment() []string {
+	if x != nil {
+		return x.Equipment
+	}
+	return nil
+}
+
+func (x *LibraryExercise) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *LibraryExercise) GetAgentSummary() string {
+	if x != nil {
+		return x.AgentSummary
+	}
+	return ""
+}
+
+func (x *LibraryExercise) GetSourceUrl() string {
+	if x != nil {
+		return x.SourceUrl
+	}
+	return ""
+}
+
+func (x *LibraryExercise) GetContentHash() string {
+	if x != nil {
+		return x.ContentHash
+	}
+	return ""
+}
+
+func (x *LibraryExercise) GetSyncTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SyncTime
+	}
+	return nil
+}
+
+// The planning rules of one domain, written for an agent to read.
+type PlannerConventions struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The domain. Only "workout" for now.
+	Domain string `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	// Markdown, at most 4096 bytes.
+	Content string `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	// Links to the knowledge-base documents it was written from, at most 20.
+	SourceUrls []string `protobuf:"bytes,3,rep,name=source_urls,json=sourceUrls,proto3" json:"source_urls,omitempty"`
+	// When it was last written by a sync. Output only.
+	SyncTime      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=sync_time,json=syncTime,proto3" json:"sync_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlannerConventions) Reset() {
+	*x = PlannerConventions{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlannerConventions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlannerConventions) ProtoMessage() {}
+
+func (x *PlannerConventions) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlannerConventions.ProtoReflect.Descriptor instead.
+func (*PlannerConventions) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *PlannerConventions) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *PlannerConventions) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *PlannerConventions) GetSourceUrls() []string {
+	if x != nil {
+		return x.SourceUrls
+	}
+	return nil
+}
+
+func (x *PlannerConventions) GetSyncTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SyncTime
+	}
+	return nil
+}
+
+type SyncPlannerLibraryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The whole library: what is not listed is deleted. At most 500.
+	Exercises []*LibraryExercise `protobuf:"bytes,1,rep,name=exercises,proto3" json:"exercises,omitempty"`
+	// The whole set of conventions, one per domain: what is not listed is
+	// deleted.
+	Conventions []*PlannerConventions `protobuf:"bytes,2,rep,name=conventions,proto3" json:"conventions,omitempty"`
+	// Report what would change without writing it.
+	DryRun        bool `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncPlannerLibraryRequest) Reset() {
+	*x = SyncPlannerLibraryRequest{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncPlannerLibraryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncPlannerLibraryRequest) ProtoMessage() {}
+
+func (x *SyncPlannerLibraryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncPlannerLibraryRequest.ProtoReflect.Descriptor instead.
+func (*SyncPlannerLibraryRequest) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *SyncPlannerLibraryRequest) GetExercises() []*LibraryExercise {
+	if x != nil {
+		return x.Exercises
+	}
+	return nil
+}
+
+func (x *SyncPlannerLibraryRequest) GetConventions() []*PlannerConventions {
+	if x != nil {
+		return x.Conventions
+	}
+	return nil
+}
+
+func (x *SyncPlannerLibraryRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+type SyncPlannerLibraryResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// New entries, as they were or would be written.
+	Created []*LibraryExerciseRef `protobuf:"bytes,1,rep,name=created,proto3" json:"created,omitempty"`
+	// Changed entries.
+	Updated []*LibraryExerciseRef `protobuf:"bytes,2,rep,name=updated,proto3" json:"updated,omitempty"`
+	// Removed entries.
+	Deleted []*LibraryExerciseRef `protobuf:"bytes,3,rep,name=deleted,proto3" json:"deleted,omitempty"`
+	// How many entries needed no write.
+	Unchanged int32 `protobuf:"varint,4,opt,name=unchanged,proto3" json:"unchanged,omitempty"`
+	// Whether this was a dry run: nothing was written.
+	DryRun        bool `protobuf:"varint,5,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncPlannerLibraryResponse) Reset() {
+	*x = SyncPlannerLibraryResponse{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncPlannerLibraryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncPlannerLibraryResponse) ProtoMessage() {}
+
+func (x *SyncPlannerLibraryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncPlannerLibraryResponse.ProtoReflect.Descriptor instead.
+func (*SyncPlannerLibraryResponse) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *SyncPlannerLibraryResponse) GetCreated() []*LibraryExerciseRef {
+	if x != nil {
+		return x.Created
+	}
+	return nil
+}
+
+func (x *SyncPlannerLibraryResponse) GetUpdated() []*LibraryExerciseRef {
+	if x != nil {
+		return x.Updated
+	}
+	return nil
+}
+
+func (x *SyncPlannerLibraryResponse) GetDeleted() []*LibraryExerciseRef {
+	if x != nil {
+		return x.Deleted
+	}
+	return nil
+}
+
+func (x *SyncPlannerLibraryResponse) GetUnchanged() int32 {
+	if x != nil {
+		return x.Unchanged
+	}
+	return 0
+}
+
+func (x *SyncPlannerLibraryResponse) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+// An entry of the library by its guide and name.
+type LibraryExerciseRef struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Doc           string                 `protobuf:"bytes,1,opt,name=doc,proto3" json:"doc,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibraryExerciseRef) Reset() {
+	*x = LibraryExerciseRef{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryExerciseRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryExerciseRef) ProtoMessage() {}
+
+func (x *LibraryExerciseRef) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryExerciseRef.ProtoReflect.Descriptor instead.
+func (*LibraryExerciseRef) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *LibraryExerciseRef) GetDoc() string {
+	if x != nil {
+		return x.Doc
+	}
+	return ""
+}
+
+func (x *LibraryExerciseRef) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type ListExercisesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Only this category: "strength", "stretch" or "yoga".
+	Category string `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"`
+	// Only this group.
+	Group string `protobuf:"bytes,2,opt,name=group,proto3" json:"group,omitempty"`
+	// Only exercises that can be done here: "gym" or "bedroom".
+	Location string `protobuf:"bytes,3,opt,name=location,proto3" json:"location,omitempty"`
+	// Only this status.
+	Status string `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
+	// Keep agent_summary in the entries. Off by default: the summaries are the
+	// bulk of the library.
+	IncludeSummary bool `protobuf:"varint,5,opt,name=include_summary,json=includeSummary,proto3" json:"include_summary,omitempty"`
+	// At most 100 per page. 100 when unset.
+	PageSize int32 `protobuf:"varint,6,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// The next_page_token of the previous page.
+	PageToken     string `protobuf:"bytes,7,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExercisesRequest) Reset() {
+	*x = ListExercisesRequest{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExercisesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExercisesRequest) ProtoMessage() {}
+
+func (x *ListExercisesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExercisesRequest.ProtoReflect.Descriptor instead.
+func (*ListExercisesRequest) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *ListExercisesRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *ListExercisesRequest) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+func (x *ListExercisesRequest) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
+}
+
+func (x *ListExercisesRequest) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ListExercisesRequest) GetIncludeSummary() bool {
+	if x != nil {
+		return x.IncludeSummary
+	}
+	return false
+}
+
+func (x *ListExercisesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListExercisesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListExercisesResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Exercises []*LibraryExercise     `protobuf:"bytes,1,rep,name=exercises,proto3" json:"exercises,omitempty"`
+	// Empty on the last page.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// The time of the latest sync that wrote an entry or a convention, unset when
+	// nothing was ever synced.
+	LastSyncTime  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_sync_time,json=lastSyncTime,proto3" json:"last_sync_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExercisesResponse) Reset() {
+	*x = ListExercisesResponse{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExercisesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExercisesResponse) ProtoMessage() {}
+
+func (x *ListExercisesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExercisesResponse.ProtoReflect.Descriptor instead.
+func (*ListExercisesResponse) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *ListExercisesResponse) GetExercises() []*LibraryExercise {
+	if x != nil {
+		return x.Exercises
+	}
+	return nil
+}
+
+func (x *ListExercisesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *ListExercisesResponse) GetLastSyncTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSyncTime
+	}
+	return nil
+}
+
+type BatchGetExercisesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Guide documents, memos/{uid}, at most 20.
+	Docs          []string `protobuf:"bytes,1,rep,name=docs,proto3" json:"docs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchGetExercisesRequest) Reset() {
+	*x = BatchGetExercisesRequest{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchGetExercisesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchGetExercisesRequest) ProtoMessage() {}
+
+func (x *BatchGetExercisesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchGetExercisesRequest.ProtoReflect.Descriptor instead.
+func (*BatchGetExercisesRequest) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *BatchGetExercisesRequest) GetDocs() []string {
+	if x != nil {
+		return x.Docs
+	}
+	return nil
+}
+
+type BatchGetExercisesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// With agent_summary.
+	Exercises     []*LibraryExercise `protobuf:"bytes,1,rep,name=exercises,proto3" json:"exercises,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchGetExercisesResponse) Reset() {
+	*x = BatchGetExercisesResponse{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchGetExercisesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchGetExercisesResponse) ProtoMessage() {}
+
+func (x *BatchGetExercisesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchGetExercisesResponse.ProtoReflect.Descriptor instead.
+func (*BatchGetExercisesResponse) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *BatchGetExercisesResponse) GetExercises() []*LibraryExercise {
+	if x != nil {
+		return x.Exercises
+	}
+	return nil
+}
+
+type GetPlannerConventionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The domain, "workout".
+	Domain        string `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPlannerConventionsRequest) Reset() {
+	*x = GetPlannerConventionsRequest{}
+	mi := &file_api_v1_planner_service_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPlannerConventionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPlannerConventionsRequest) ProtoMessage() {}
+
+func (x *GetPlannerConventionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_v1_planner_service_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPlannerConventionsRequest.ProtoReflect.Descriptor instead.
+func (*GetPlannerConventionsRequest) Descriptor() ([]byte, []int) {
+	return file_api_v1_planner_service_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *GetPlannerConventionsRequest) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
 var File_api_v1_planner_service_proto protoreflect.FileDescriptor
 
 const file_api_v1_planner_service_proto_rawDesc = "" +
@@ -4145,7 +4865,60 @@ const file_api_v1_planner_service_proto_rawDesc = "" +
 	"\x04DONE\x10\x02\x12\n" +
 	"\n" +
 	"\x06FAILED\x10\x03\x12\r\n" +
-	"\tCANCELLED\x10\x042\xaf\x1c\n" +
+	"\tCANCELLED\x10\x04\"\xb3\x03\n" +
+	"\x0fLibraryExercise\x12\x15\n" +
+	"\x03doc\x18\x01 \x01(\tB\x03\xe0A\x02R\x03doc\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tB\x03\xe0A\x02R\x04name\x12\x1d\n" +
+	"\aaliases\x18\x03 \x03(\tB\x03\xe0A\x01R\aaliases\x12\x1f\n" +
+	"\bcategory\x18\x04 \x01(\tB\x03\xe0A\x02R\bcategory\x12\x19\n" +
+	"\x05group\x18\x05 \x01(\tB\x03\xe0A\x01R\x05group\x12!\n" +
+	"\tlocations\x18\x06 \x03(\tB\x03\xe0A\x01R\tlocations\x12!\n" +
+	"\tequipment\x18\a \x03(\tB\x03\xe0A\x01R\tequipment\x12\x1b\n" +
+	"\x06status\x18\b \x01(\tB\x03\xe0A\x01R\x06status\x12(\n" +
+	"\ragent_summary\x18\t \x01(\tB\x03\xe0A\x01R\fagentSummary\x12\"\n" +
+	"\n" +
+	"source_url\x18\n" +
+	" \x01(\tB\x03\xe0A\x01R\tsourceUrl\x12&\n" +
+	"\fcontent_hash\x18\v \x01(\tB\x03\xe0A\x01R\vcontentHash\x12<\n" +
+	"\tsync_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bsyncTime\"\xb4\x01\n" +
+	"\x12PlannerConventions\x12\x1b\n" +
+	"\x06domain\x18\x01 \x01(\tB\x03\xe0A\x02R\x06domain\x12\x1d\n" +
+	"\acontent\x18\x02 \x01(\tB\x03\xe0A\x02R\acontent\x12$\n" +
+	"\vsource_urls\x18\x03 \x03(\tB\x03\xe0A\x01R\n" +
+	"sourceUrls\x12<\n" +
+	"\tsync_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\bsyncTime\"\xc4\x01\n" +
+	"\x19SyncPlannerLibraryRequest\x12@\n" +
+	"\texercises\x18\x01 \x03(\v2\x1d.memos.api.v1.LibraryExerciseB\x03\xe0A\x01R\texercises\x12G\n" +
+	"\vconventions\x18\x02 \x03(\v2 .memos.api.v1.PlannerConventionsB\x03\xe0A\x01R\vconventions\x12\x1c\n" +
+	"\adry_run\x18\x03 \x01(\bB\x03\xe0A\x01R\x06dryRun\"\x87\x02\n" +
+	"\x1aSyncPlannerLibraryResponse\x12:\n" +
+	"\acreated\x18\x01 \x03(\v2 .memos.api.v1.LibraryExerciseRefR\acreated\x12:\n" +
+	"\aupdated\x18\x02 \x03(\v2 .memos.api.v1.LibraryExerciseRefR\aupdated\x12:\n" +
+	"\adeleted\x18\x03 \x03(\v2 .memos.api.v1.LibraryExerciseRefR\adeleted\x12\x1c\n" +
+	"\tunchanged\x18\x04 \x01(\x05R\tunchanged\x12\x17\n" +
+	"\adry_run\x18\x05 \x01(\bR\x06dryRun\":\n" +
+	"\x12LibraryExerciseRef\x12\x10\n" +
+	"\x03doc\x18\x01 \x01(\tR\x03doc\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x84\x02\n" +
+	"\x14ListExercisesRequest\x12\x1f\n" +
+	"\bcategory\x18\x01 \x01(\tB\x03\xe0A\x01R\bcategory\x12\x19\n" +
+	"\x05group\x18\x02 \x01(\tB\x03\xe0A\x01R\x05group\x12\x1f\n" +
+	"\blocation\x18\x03 \x01(\tB\x03\xe0A\x01R\blocation\x12\x1b\n" +
+	"\x06status\x18\x04 \x01(\tB\x03\xe0A\x01R\x06status\x12,\n" +
+	"\x0finclude_summary\x18\x05 \x01(\bB\x03\xe0A\x01R\x0eincludeSummary\x12 \n" +
+	"\tpage_size\x18\x06 \x01(\x05B\x03\xe0A\x01R\bpageSize\x12\"\n" +
+	"\n" +
+	"page_token\x18\a \x01(\tB\x03\xe0A\x01R\tpageToken\"\xbe\x01\n" +
+	"\x15ListExercisesResponse\x12;\n" +
+	"\texercises\x18\x01 \x03(\v2\x1d.memos.api.v1.LibraryExerciseR\texercises\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12@\n" +
+	"\x0elast_sync_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\flastSyncTime\"3\n" +
+	"\x18BatchGetExercisesRequest\x12\x17\n" +
+	"\x04docs\x18\x01 \x03(\tB\x03\xe0A\x02R\x04docs\"X\n" +
+	"\x19BatchGetExercisesResponse\x12;\n" +
+	"\texercises\x18\x01 \x03(\v2\x1d.memos.api.v1.LibraryExerciseR\texercises\";\n" +
+	"\x1cGetPlannerConventionsRequest\x12\x1b\n" +
+	"\x06domain\x18\x01 \x01(\tB\x03\xe0A\x02R\x06domain2\xe3 \n" +
 	"\x0ePlannerService\x12o\n" +
 	"\n" +
 	"ListHabits\x12\x1f.memos.api.v1.ListHabitsRequest\x1a .memos.api.v1.ListHabitsResponse\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/api/v1/planner/habits\x12s\n" +
@@ -4156,7 +4929,11 @@ const file_api_v1_planner_service_proto_rawDesc = "" +
 	"\x10DeleteHabitDraft\x12%.memos.api.v1.DeleteHabitDraftRequest\x1a\x16.google.protobuf.Empty\"\"\x82\xd3\xe4\x93\x02\x1c*\x1a/api/v1/planner/habitDraft\x12\x83\x01\n" +
 	"\x10EnableHabitDraft\x12%.memos.api.v1.EnableHabitDraftRequest\x1a\x1a.memos.api.v1.HabitVersion\",\x82\xd3\xe4\x93\x02&:\x01*\"!/api/v1/planner/habitDraft:enable\x12\x88\x01\n" +
 	"\x12ListPlannerEntries\x12'.memos.api.v1.ListPlannerEntriesRequest\x1a(.memos.api.v1.ListPlannerEntriesResponse\"\x1f\x82\xd3\xe4\x93\x02\x19\x12\x17/api/v1/planner/entries\x12\x84\x01\n" +
-	"\x0fGetWeekProgress\x12$.memos.api.v1.GetWeekProgressRequest\x1a%.memos.api.v1.GetWeekProgressResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/api/v1/planner/weekProgress\x12{\n" +
+	"\x0fGetWeekProgress\x12$.memos.api.v1.GetWeekProgressRequest\x1a%.memos.api.v1.GetWeekProgressResponse\"$\x82\xd3\xe4\x93\x02\x1e\x12\x1c/api/v1/planner/weekProgress\x12\x8b\x01\n" +
+	"\x12SyncPlannerLibrary\x12'.memos.api.v1.SyncPlannerLibraryRequest\x1a(.memos.api.v1.SyncPlannerLibraryResponse\"\"\x82\xd3\xe4\x93\x02\x1c:\x01*\x1a\x17/api/v1/planner/library\x12{\n" +
+	"\rListExercises\x12\".memos.api.v1.ListExercisesRequest\x1a#.memos.api.v1.ListExercisesResponse\"!\x82\xd3\xe4\x93\x02\x1b\x12\x19/api/v1/planner/exercises\x12\x90\x01\n" +
+	"\x11BatchGetExercises\x12&.memos.api.v1.BatchGetExercisesRequest\x1a'.memos.api.v1.BatchGetExercisesResponse\"*\x82\xd3\xe4\x93\x02$\x12\"/api/v1/planner/exercises:batchGet\x12\x93\x01\n" +
+	"\x15GetPlannerConventions\x12*.memos.api.v1.GetPlannerConventionsRequest\x1a .memos.api.v1.PlannerConventions\",\x82\xd3\xe4\x93\x02&\x12$/api/v1/planner/conventions/{domain}\x12{\n" +
 	"\rListOpenTodos\x12\".memos.api.v1.ListOpenTodosRequest\x1a#.memos.api.v1.ListOpenTodosResponse\"!\x82\xd3\xe4\x93\x02\x1b\x12\x19/api/v1/planner/openTodos\x12}\n" +
 	"\x0fListTodoChanges\x12$.memos.api.v1.ListTodoChangesRequest\x1a%.memos.api.v1.ListTodoChangesResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/api/v1/planner/todos\x12w\n" +
 	"\fListTodoTags\x12!.memos.api.v1.ListTodoTagsRequest\x1a\".memos.api.v1.ListTodoTagsResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/api/v1/planner/todoTags\x12{\n" +
@@ -4195,7 +4972,7 @@ func file_api_v1_planner_service_proto_rawDescGZIP() []byte {
 }
 
 var file_api_v1_planner_service_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_api_v1_planner_service_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_api_v1_planner_service_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
 var file_api_v1_planner_service_proto_goTypes = []any{
 	(CheckIn_Source)(0),                  // 0: memos.api.v1.CheckIn.Source
 	(Todo_Status)(0),                     // 1: memos.api.v1.Todo.Status
@@ -4258,134 +5035,162 @@ var file_api_v1_planner_service_proto_goTypes = []any{
 	(*WeekCheckIn)(nil),                  // 58: memos.api.v1.WeekCheckIn
 	(*WeekNote)(nil),                     // 59: memos.api.v1.WeekNote
 	(*WeekHabitTodo)(nil),                // 60: memos.api.v1.WeekHabitTodo
-	(*timestamppb.Timestamp)(nil),        // 61: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),        // 62: google.protobuf.FieldMask
-	(*emptypb.Empty)(nil),                // 63: google.protobuf.Empty
+	(*LibraryExercise)(nil),              // 61: memos.api.v1.LibraryExercise
+	(*PlannerConventions)(nil),           // 62: memos.api.v1.PlannerConventions
+	(*SyncPlannerLibraryRequest)(nil),    // 63: memos.api.v1.SyncPlannerLibraryRequest
+	(*SyncPlannerLibraryResponse)(nil),   // 64: memos.api.v1.SyncPlannerLibraryResponse
+	(*LibraryExerciseRef)(nil),           // 65: memos.api.v1.LibraryExerciseRef
+	(*ListExercisesRequest)(nil),         // 66: memos.api.v1.ListExercisesRequest
+	(*ListExercisesResponse)(nil),        // 67: memos.api.v1.ListExercisesResponse
+	(*BatchGetExercisesRequest)(nil),     // 68: memos.api.v1.BatchGetExercisesRequest
+	(*BatchGetExercisesResponse)(nil),    // 69: memos.api.v1.BatchGetExercisesResponse
+	(*GetPlannerConventionsRequest)(nil), // 70: memos.api.v1.GetPlannerConventionsRequest
+	(*timestamppb.Timestamp)(nil),        // 71: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),        // 72: google.protobuf.FieldMask
+	(*emptypb.Empty)(nil),                // 73: google.protobuf.Empty
 }
 var file_api_v1_planner_service_proto_depIdxs = []int32{
-	61, // 0: memos.api.v1.Habit.create_time:type_name -> google.protobuf.Timestamp
-	61, // 1: memos.api.v1.Habit.update_time:type_name -> google.protobuf.Timestamp
-	6,  // 2: memos.api.v1.HabitVersion.entries:type_name -> memos.api.v1.HabitVersionEntry
-	61, // 3: memos.api.v1.HabitVersion.create_time:type_name -> google.protobuf.Timestamp
-	61, // 4: memos.api.v1.HabitVersion.update_time:type_name -> google.protobuf.Timestamp
-	0,  // 5: memos.api.v1.CheckIn.source:type_name -> memos.api.v1.CheckIn.Source
-	8,  // 6: memos.api.v1.CheckIn.workout:type_name -> memos.api.v1.Workout
-	9,  // 7: memos.api.v1.Workout.exercises:type_name -> memos.api.v1.WorkoutExercise
-	1,  // 8: memos.api.v1.Todo.status:type_name -> memos.api.v1.Todo.Status
-	61, // 9: memos.api.v1.Todo.close_time:type_name -> google.protobuf.Timestamp
-	61, // 10: memos.api.v1.Todo.create_time:type_name -> google.protobuf.Timestamp
-	61, // 11: memos.api.v1.Todo.update_time:type_name -> google.protobuf.Timestamp
-	2,  // 12: memos.api.v1.Todo.source:type_name -> memos.api.v1.Todo.Source
-	8,  // 13: memos.api.v1.Todo.planned_workout:type_name -> memos.api.v1.Workout
-	2,  // 14: memos.api.v1.Todo.planned_workout_source:type_name -> memos.api.v1.Todo.Source
-	61, // 15: memos.api.v1.PlannerNote.create_time:type_name -> google.protobuf.Timestamp
-	61, // 16: memos.api.v1.PlannerNote.update_time:type_name -> google.protobuf.Timestamp
-	5,  // 17: memos.api.v1.ListHabitVersionsResponse.versions:type_name -> memos.api.v1.HabitVersion
-	5,  // 18: memos.api.v1.ListHabitVersionsResponse.draft:type_name -> memos.api.v1.HabitVersion
-	5,  // 19: memos.api.v1.UpdateHabitDraftRequest.draft:type_name -> memos.api.v1.HabitVersion
-	4,  // 20: memos.api.v1.ListHabitsResponse.habits:type_name -> memos.api.v1.Habit
-	4,  // 21: memos.api.v1.CreateHabitRequest.habit:type_name -> memos.api.v1.Habit
-	4,  // 22: memos.api.v1.UpdateHabitRequest.habit:type_name -> memos.api.v1.Habit
-	62, // 23: memos.api.v1.UpdateHabitRequest.update_mask:type_name -> google.protobuf.FieldMask
-	7,  // 24: memos.api.v1.ListPlannerEntriesResponse.check_ins:type_name -> memos.api.v1.CheckIn
-	10, // 25: memos.api.v1.ListPlannerEntriesResponse.todos:type_name -> memos.api.v1.Todo
-	11, // 26: memos.api.v1.ListPlannerEntriesResponse.notes:type_name -> memos.api.v1.PlannerNote
-	10, // 27: memos.api.v1.ListOpenTodosResponse.todos:type_name -> memos.api.v1.Todo
-	61, // 28: memos.api.v1.ListTodoChangesRequest.updated_since:type_name -> google.protobuf.Timestamp
-	10, // 29: memos.api.v1.ListTodoChangesResponse.todos:type_name -> memos.api.v1.Todo
-	27, // 30: memos.api.v1.ListTodoChangesResponse.deleted_todos:type_name -> memos.api.v1.DeletedTodo
-	61, // 31: memos.api.v1.ListTodoChangesResponse.next_updated_since:type_name -> google.protobuf.Timestamp
-	61, // 32: memos.api.v1.DeletedTodo.delete_time:type_name -> google.protobuf.Timestamp
-	7,  // 33: memos.api.v1.SetCheckInRequest.check_in:type_name -> memos.api.v1.CheckIn
-	7,  // 34: memos.api.v1.ListWorkoutsResponse.check_ins:type_name -> memos.api.v1.CheckIn
-	10, // 35: memos.api.v1.CreateTodoRequest.todo:type_name -> memos.api.v1.Todo
-	10, // 36: memos.api.v1.UpdateTodoRequest.todo:type_name -> memos.api.v1.Todo
-	62, // 37: memos.api.v1.UpdateTodoRequest.update_mask:type_name -> google.protobuf.FieldMask
-	8,  // 38: memos.api.v1.SetPlannedWorkoutRequest.workout:type_name -> memos.api.v1.Workout
-	10, // 39: memos.api.v1.SetPlannedWorkoutResponse.todo:type_name -> memos.api.v1.Todo
-	11, // 40: memos.api.v1.CreatePlannerNoteRequest.note:type_name -> memos.api.v1.PlannerNote
-	11, // 41: memos.api.v1.UpdatePlannerNoteRequest.note:type_name -> memos.api.v1.PlannerNote
-	62, // 42: memos.api.v1.UpdatePlannerNoteRequest.update_mask:type_name -> google.protobuf.FieldMask
-	4,  // 43: memos.api.v1.ImportPlannerRequest.habits:type_name -> memos.api.v1.Habit
-	46, // 44: memos.api.v1.ImportPlannerRequest.check_ins:type_name -> memos.api.v1.ImportCheckIn
-	47, // 45: memos.api.v1.ImportPlannerRequest.todos:type_name -> memos.api.v1.ImportTodo
-	11, // 46: memos.api.v1.ImportPlannerRequest.notes:type_name -> memos.api.v1.PlannerNote
-	10, // 47: memos.api.v1.ImportTodo.todo:type_name -> memos.api.v1.Todo
-	49, // 48: memos.api.v1.UpdatePlannerSettingsRequest.settings:type_name -> memos.api.v1.PlannerSettings
-	54, // 49: memos.api.v1.GetWeekProgressResponse.weeks:type_name -> memos.api.v1.WeekProgress
-	55, // 50: memos.api.v1.WeekProgress.plan:type_name -> memos.api.v1.WeekPlan
-	57, // 51: memos.api.v1.WeekProgress.habits:type_name -> memos.api.v1.WeekHabitProgress
-	60, // 52: memos.api.v1.WeekProgress.habit_todos:type_name -> memos.api.v1.WeekHabitTodo
-	59, // 53: memos.api.v1.WeekProgress.notes:type_name -> memos.api.v1.WeekNote
-	56, // 54: memos.api.v1.WeekPlan.documents:type_name -> memos.api.v1.WeekPlanDocument
-	58, // 55: memos.api.v1.WeekHabitProgress.check_ins:type_name -> memos.api.v1.WeekCheckIn
-	0,  // 56: memos.api.v1.WeekCheckIn.source:type_name -> memos.api.v1.CheckIn.Source
-	8,  // 57: memos.api.v1.WeekCheckIn.workout:type_name -> memos.api.v1.Workout
-	3,  // 58: memos.api.v1.WeekHabitTodo.state:type_name -> memos.api.v1.WeekHabitTodo.State
-	2,  // 59: memos.api.v1.WeekHabitTodo.source:type_name -> memos.api.v1.Todo.Source
-	8,  // 60: memos.api.v1.WeekHabitTodo.planned_workout:type_name -> memos.api.v1.Workout
-	2,  // 61: memos.api.v1.WeekHabitTodo.planned_workout_source:type_name -> memos.api.v1.Todo.Source
-	12, // 62: memos.api.v1.PlannerService.ListHabits:input_type -> memos.api.v1.ListHabitsRequest
-	19, // 63: memos.api.v1.PlannerService.CreateHabit:input_type -> memos.api.v1.CreateHabitRequest
-	20, // 64: memos.api.v1.PlannerService.UpdateHabit:input_type -> memos.api.v1.UpdateHabitRequest
-	13, // 65: memos.api.v1.PlannerService.ListHabitVersions:input_type -> memos.api.v1.ListHabitVersionsRequest
-	15, // 66: memos.api.v1.PlannerService.UpdateHabitDraft:input_type -> memos.api.v1.UpdateHabitDraftRequest
-	16, // 67: memos.api.v1.PlannerService.DeleteHabitDraft:input_type -> memos.api.v1.DeleteHabitDraftRequest
-	17, // 68: memos.api.v1.PlannerService.EnableHabitDraft:input_type -> memos.api.v1.EnableHabitDraftRequest
-	21, // 69: memos.api.v1.PlannerService.ListPlannerEntries:input_type -> memos.api.v1.ListPlannerEntriesRequest
-	52, // 70: memos.api.v1.PlannerService.GetWeekProgress:input_type -> memos.api.v1.GetWeekProgressRequest
-	23, // 71: memos.api.v1.PlannerService.ListOpenTodos:input_type -> memos.api.v1.ListOpenTodosRequest
-	25, // 72: memos.api.v1.PlannerService.ListTodoChanges:input_type -> memos.api.v1.ListTodoChangesRequest
-	28, // 73: memos.api.v1.PlannerService.ListTodoTags:input_type -> memos.api.v1.ListTodoTagsRequest
-	30, // 74: memos.api.v1.PlannerService.SetCheckIn:input_type -> memos.api.v1.SetCheckInRequest
-	31, // 75: memos.api.v1.PlannerService.DeleteCheckIn:input_type -> memos.api.v1.DeleteCheckInRequest
-	32, // 76: memos.api.v1.PlannerService.ListWorkouts:input_type -> memos.api.v1.ListWorkoutsRequest
-	34, // 77: memos.api.v1.PlannerService.GetTodo:input_type -> memos.api.v1.GetTodoRequest
-	35, // 78: memos.api.v1.PlannerService.CreateTodo:input_type -> memos.api.v1.CreateTodoRequest
-	36, // 79: memos.api.v1.PlannerService.UpdateTodo:input_type -> memos.api.v1.UpdateTodoRequest
-	37, // 80: memos.api.v1.PlannerService.PostponeTodo:input_type -> memos.api.v1.PostponeTodoRequest
-	38, // 81: memos.api.v1.PlannerService.SetPlannedWorkout:input_type -> memos.api.v1.SetPlannedWorkoutRequest
-	40, // 82: memos.api.v1.PlannerService.DeleteTodo:input_type -> memos.api.v1.DeleteTodoRequest
-	41, // 83: memos.api.v1.PlannerService.GetPlannerNote:input_type -> memos.api.v1.GetPlannerNoteRequest
-	42, // 84: memos.api.v1.PlannerService.CreatePlannerNote:input_type -> memos.api.v1.CreatePlannerNoteRequest
-	43, // 85: memos.api.v1.PlannerService.UpdatePlannerNote:input_type -> memos.api.v1.UpdatePlannerNoteRequest
-	44, // 86: memos.api.v1.PlannerService.DeletePlannerNote:input_type -> memos.api.v1.DeletePlannerNoteRequest
-	50, // 87: memos.api.v1.PlannerService.GetPlannerSettings:input_type -> memos.api.v1.GetPlannerSettingsRequest
-	51, // 88: memos.api.v1.PlannerService.UpdatePlannerSettings:input_type -> memos.api.v1.UpdatePlannerSettingsRequest
-	45, // 89: memos.api.v1.PlannerService.ImportPlanner:input_type -> memos.api.v1.ImportPlannerRequest
-	18, // 90: memos.api.v1.PlannerService.ListHabits:output_type -> memos.api.v1.ListHabitsResponse
-	4,  // 91: memos.api.v1.PlannerService.CreateHabit:output_type -> memos.api.v1.Habit
-	4,  // 92: memos.api.v1.PlannerService.UpdateHabit:output_type -> memos.api.v1.Habit
-	14, // 93: memos.api.v1.PlannerService.ListHabitVersions:output_type -> memos.api.v1.ListHabitVersionsResponse
-	5,  // 94: memos.api.v1.PlannerService.UpdateHabitDraft:output_type -> memos.api.v1.HabitVersion
-	63, // 95: memos.api.v1.PlannerService.DeleteHabitDraft:output_type -> google.protobuf.Empty
-	5,  // 96: memos.api.v1.PlannerService.EnableHabitDraft:output_type -> memos.api.v1.HabitVersion
-	22, // 97: memos.api.v1.PlannerService.ListPlannerEntries:output_type -> memos.api.v1.ListPlannerEntriesResponse
-	53, // 98: memos.api.v1.PlannerService.GetWeekProgress:output_type -> memos.api.v1.GetWeekProgressResponse
-	24, // 99: memos.api.v1.PlannerService.ListOpenTodos:output_type -> memos.api.v1.ListOpenTodosResponse
-	26, // 100: memos.api.v1.PlannerService.ListTodoChanges:output_type -> memos.api.v1.ListTodoChangesResponse
-	29, // 101: memos.api.v1.PlannerService.ListTodoTags:output_type -> memos.api.v1.ListTodoTagsResponse
-	7,  // 102: memos.api.v1.PlannerService.SetCheckIn:output_type -> memos.api.v1.CheckIn
-	63, // 103: memos.api.v1.PlannerService.DeleteCheckIn:output_type -> google.protobuf.Empty
-	33, // 104: memos.api.v1.PlannerService.ListWorkouts:output_type -> memos.api.v1.ListWorkoutsResponse
-	10, // 105: memos.api.v1.PlannerService.GetTodo:output_type -> memos.api.v1.Todo
-	10, // 106: memos.api.v1.PlannerService.CreateTodo:output_type -> memos.api.v1.Todo
-	10, // 107: memos.api.v1.PlannerService.UpdateTodo:output_type -> memos.api.v1.Todo
-	10, // 108: memos.api.v1.PlannerService.PostponeTodo:output_type -> memos.api.v1.Todo
-	39, // 109: memos.api.v1.PlannerService.SetPlannedWorkout:output_type -> memos.api.v1.SetPlannedWorkoutResponse
-	63, // 110: memos.api.v1.PlannerService.DeleteTodo:output_type -> google.protobuf.Empty
-	11, // 111: memos.api.v1.PlannerService.GetPlannerNote:output_type -> memos.api.v1.PlannerNote
-	11, // 112: memos.api.v1.PlannerService.CreatePlannerNote:output_type -> memos.api.v1.PlannerNote
-	11, // 113: memos.api.v1.PlannerService.UpdatePlannerNote:output_type -> memos.api.v1.PlannerNote
-	63, // 114: memos.api.v1.PlannerService.DeletePlannerNote:output_type -> google.protobuf.Empty
-	49, // 115: memos.api.v1.PlannerService.GetPlannerSettings:output_type -> memos.api.v1.PlannerSettings
-	49, // 116: memos.api.v1.PlannerService.UpdatePlannerSettings:output_type -> memos.api.v1.PlannerSettings
-	48, // 117: memos.api.v1.PlannerService.ImportPlanner:output_type -> memos.api.v1.ImportPlannerResponse
-	90, // [90:118] is the sub-list for method output_type
-	62, // [62:90] is the sub-list for method input_type
-	62, // [62:62] is the sub-list for extension type_name
-	62, // [62:62] is the sub-list for extension extendee
-	0,  // [0:62] is the sub-list for field type_name
+	71,  // 0: memos.api.v1.Habit.create_time:type_name -> google.protobuf.Timestamp
+	71,  // 1: memos.api.v1.Habit.update_time:type_name -> google.protobuf.Timestamp
+	6,   // 2: memos.api.v1.HabitVersion.entries:type_name -> memos.api.v1.HabitVersionEntry
+	71,  // 3: memos.api.v1.HabitVersion.create_time:type_name -> google.protobuf.Timestamp
+	71,  // 4: memos.api.v1.HabitVersion.update_time:type_name -> google.protobuf.Timestamp
+	0,   // 5: memos.api.v1.CheckIn.source:type_name -> memos.api.v1.CheckIn.Source
+	8,   // 6: memos.api.v1.CheckIn.workout:type_name -> memos.api.v1.Workout
+	9,   // 7: memos.api.v1.Workout.exercises:type_name -> memos.api.v1.WorkoutExercise
+	1,   // 8: memos.api.v1.Todo.status:type_name -> memos.api.v1.Todo.Status
+	71,  // 9: memos.api.v1.Todo.close_time:type_name -> google.protobuf.Timestamp
+	71,  // 10: memos.api.v1.Todo.create_time:type_name -> google.protobuf.Timestamp
+	71,  // 11: memos.api.v1.Todo.update_time:type_name -> google.protobuf.Timestamp
+	2,   // 12: memos.api.v1.Todo.source:type_name -> memos.api.v1.Todo.Source
+	8,   // 13: memos.api.v1.Todo.planned_workout:type_name -> memos.api.v1.Workout
+	2,   // 14: memos.api.v1.Todo.planned_workout_source:type_name -> memos.api.v1.Todo.Source
+	71,  // 15: memos.api.v1.PlannerNote.create_time:type_name -> google.protobuf.Timestamp
+	71,  // 16: memos.api.v1.PlannerNote.update_time:type_name -> google.protobuf.Timestamp
+	5,   // 17: memos.api.v1.ListHabitVersionsResponse.versions:type_name -> memos.api.v1.HabitVersion
+	5,   // 18: memos.api.v1.ListHabitVersionsResponse.draft:type_name -> memos.api.v1.HabitVersion
+	5,   // 19: memos.api.v1.UpdateHabitDraftRequest.draft:type_name -> memos.api.v1.HabitVersion
+	4,   // 20: memos.api.v1.ListHabitsResponse.habits:type_name -> memos.api.v1.Habit
+	4,   // 21: memos.api.v1.CreateHabitRequest.habit:type_name -> memos.api.v1.Habit
+	4,   // 22: memos.api.v1.UpdateHabitRequest.habit:type_name -> memos.api.v1.Habit
+	72,  // 23: memos.api.v1.UpdateHabitRequest.update_mask:type_name -> google.protobuf.FieldMask
+	7,   // 24: memos.api.v1.ListPlannerEntriesResponse.check_ins:type_name -> memos.api.v1.CheckIn
+	10,  // 25: memos.api.v1.ListPlannerEntriesResponse.todos:type_name -> memos.api.v1.Todo
+	11,  // 26: memos.api.v1.ListPlannerEntriesResponse.notes:type_name -> memos.api.v1.PlannerNote
+	10,  // 27: memos.api.v1.ListOpenTodosResponse.todos:type_name -> memos.api.v1.Todo
+	71,  // 28: memos.api.v1.ListTodoChangesRequest.updated_since:type_name -> google.protobuf.Timestamp
+	10,  // 29: memos.api.v1.ListTodoChangesResponse.todos:type_name -> memos.api.v1.Todo
+	27,  // 30: memos.api.v1.ListTodoChangesResponse.deleted_todos:type_name -> memos.api.v1.DeletedTodo
+	71,  // 31: memos.api.v1.ListTodoChangesResponse.next_updated_since:type_name -> google.protobuf.Timestamp
+	71,  // 32: memos.api.v1.DeletedTodo.delete_time:type_name -> google.protobuf.Timestamp
+	7,   // 33: memos.api.v1.SetCheckInRequest.check_in:type_name -> memos.api.v1.CheckIn
+	7,   // 34: memos.api.v1.ListWorkoutsResponse.check_ins:type_name -> memos.api.v1.CheckIn
+	10,  // 35: memos.api.v1.CreateTodoRequest.todo:type_name -> memos.api.v1.Todo
+	10,  // 36: memos.api.v1.UpdateTodoRequest.todo:type_name -> memos.api.v1.Todo
+	72,  // 37: memos.api.v1.UpdateTodoRequest.update_mask:type_name -> google.protobuf.FieldMask
+	8,   // 38: memos.api.v1.SetPlannedWorkoutRequest.workout:type_name -> memos.api.v1.Workout
+	10,  // 39: memos.api.v1.SetPlannedWorkoutResponse.todo:type_name -> memos.api.v1.Todo
+	11,  // 40: memos.api.v1.CreatePlannerNoteRequest.note:type_name -> memos.api.v1.PlannerNote
+	11,  // 41: memos.api.v1.UpdatePlannerNoteRequest.note:type_name -> memos.api.v1.PlannerNote
+	72,  // 42: memos.api.v1.UpdatePlannerNoteRequest.update_mask:type_name -> google.protobuf.FieldMask
+	4,   // 43: memos.api.v1.ImportPlannerRequest.habits:type_name -> memos.api.v1.Habit
+	46,  // 44: memos.api.v1.ImportPlannerRequest.check_ins:type_name -> memos.api.v1.ImportCheckIn
+	47,  // 45: memos.api.v1.ImportPlannerRequest.todos:type_name -> memos.api.v1.ImportTodo
+	11,  // 46: memos.api.v1.ImportPlannerRequest.notes:type_name -> memos.api.v1.PlannerNote
+	10,  // 47: memos.api.v1.ImportTodo.todo:type_name -> memos.api.v1.Todo
+	49,  // 48: memos.api.v1.UpdatePlannerSettingsRequest.settings:type_name -> memos.api.v1.PlannerSettings
+	54,  // 49: memos.api.v1.GetWeekProgressResponse.weeks:type_name -> memos.api.v1.WeekProgress
+	55,  // 50: memos.api.v1.WeekProgress.plan:type_name -> memos.api.v1.WeekPlan
+	57,  // 51: memos.api.v1.WeekProgress.habits:type_name -> memos.api.v1.WeekHabitProgress
+	60,  // 52: memos.api.v1.WeekProgress.habit_todos:type_name -> memos.api.v1.WeekHabitTodo
+	59,  // 53: memos.api.v1.WeekProgress.notes:type_name -> memos.api.v1.WeekNote
+	56,  // 54: memos.api.v1.WeekPlan.documents:type_name -> memos.api.v1.WeekPlanDocument
+	58,  // 55: memos.api.v1.WeekHabitProgress.check_ins:type_name -> memos.api.v1.WeekCheckIn
+	0,   // 56: memos.api.v1.WeekCheckIn.source:type_name -> memos.api.v1.CheckIn.Source
+	8,   // 57: memos.api.v1.WeekCheckIn.workout:type_name -> memos.api.v1.Workout
+	3,   // 58: memos.api.v1.WeekHabitTodo.state:type_name -> memos.api.v1.WeekHabitTodo.State
+	2,   // 59: memos.api.v1.WeekHabitTodo.source:type_name -> memos.api.v1.Todo.Source
+	8,   // 60: memos.api.v1.WeekHabitTodo.planned_workout:type_name -> memos.api.v1.Workout
+	2,   // 61: memos.api.v1.WeekHabitTodo.planned_workout_source:type_name -> memos.api.v1.Todo.Source
+	71,  // 62: memos.api.v1.LibraryExercise.sync_time:type_name -> google.protobuf.Timestamp
+	71,  // 63: memos.api.v1.PlannerConventions.sync_time:type_name -> google.protobuf.Timestamp
+	61,  // 64: memos.api.v1.SyncPlannerLibraryRequest.exercises:type_name -> memos.api.v1.LibraryExercise
+	62,  // 65: memos.api.v1.SyncPlannerLibraryRequest.conventions:type_name -> memos.api.v1.PlannerConventions
+	65,  // 66: memos.api.v1.SyncPlannerLibraryResponse.created:type_name -> memos.api.v1.LibraryExerciseRef
+	65,  // 67: memos.api.v1.SyncPlannerLibraryResponse.updated:type_name -> memos.api.v1.LibraryExerciseRef
+	65,  // 68: memos.api.v1.SyncPlannerLibraryResponse.deleted:type_name -> memos.api.v1.LibraryExerciseRef
+	61,  // 69: memos.api.v1.ListExercisesResponse.exercises:type_name -> memos.api.v1.LibraryExercise
+	71,  // 70: memos.api.v1.ListExercisesResponse.last_sync_time:type_name -> google.protobuf.Timestamp
+	61,  // 71: memos.api.v1.BatchGetExercisesResponse.exercises:type_name -> memos.api.v1.LibraryExercise
+	12,  // 72: memos.api.v1.PlannerService.ListHabits:input_type -> memos.api.v1.ListHabitsRequest
+	19,  // 73: memos.api.v1.PlannerService.CreateHabit:input_type -> memos.api.v1.CreateHabitRequest
+	20,  // 74: memos.api.v1.PlannerService.UpdateHabit:input_type -> memos.api.v1.UpdateHabitRequest
+	13,  // 75: memos.api.v1.PlannerService.ListHabitVersions:input_type -> memos.api.v1.ListHabitVersionsRequest
+	15,  // 76: memos.api.v1.PlannerService.UpdateHabitDraft:input_type -> memos.api.v1.UpdateHabitDraftRequest
+	16,  // 77: memos.api.v1.PlannerService.DeleteHabitDraft:input_type -> memos.api.v1.DeleteHabitDraftRequest
+	17,  // 78: memos.api.v1.PlannerService.EnableHabitDraft:input_type -> memos.api.v1.EnableHabitDraftRequest
+	21,  // 79: memos.api.v1.PlannerService.ListPlannerEntries:input_type -> memos.api.v1.ListPlannerEntriesRequest
+	52,  // 80: memos.api.v1.PlannerService.GetWeekProgress:input_type -> memos.api.v1.GetWeekProgressRequest
+	63,  // 81: memos.api.v1.PlannerService.SyncPlannerLibrary:input_type -> memos.api.v1.SyncPlannerLibraryRequest
+	66,  // 82: memos.api.v1.PlannerService.ListExercises:input_type -> memos.api.v1.ListExercisesRequest
+	68,  // 83: memos.api.v1.PlannerService.BatchGetExercises:input_type -> memos.api.v1.BatchGetExercisesRequest
+	70,  // 84: memos.api.v1.PlannerService.GetPlannerConventions:input_type -> memos.api.v1.GetPlannerConventionsRequest
+	23,  // 85: memos.api.v1.PlannerService.ListOpenTodos:input_type -> memos.api.v1.ListOpenTodosRequest
+	25,  // 86: memos.api.v1.PlannerService.ListTodoChanges:input_type -> memos.api.v1.ListTodoChangesRequest
+	28,  // 87: memos.api.v1.PlannerService.ListTodoTags:input_type -> memos.api.v1.ListTodoTagsRequest
+	30,  // 88: memos.api.v1.PlannerService.SetCheckIn:input_type -> memos.api.v1.SetCheckInRequest
+	31,  // 89: memos.api.v1.PlannerService.DeleteCheckIn:input_type -> memos.api.v1.DeleteCheckInRequest
+	32,  // 90: memos.api.v1.PlannerService.ListWorkouts:input_type -> memos.api.v1.ListWorkoutsRequest
+	34,  // 91: memos.api.v1.PlannerService.GetTodo:input_type -> memos.api.v1.GetTodoRequest
+	35,  // 92: memos.api.v1.PlannerService.CreateTodo:input_type -> memos.api.v1.CreateTodoRequest
+	36,  // 93: memos.api.v1.PlannerService.UpdateTodo:input_type -> memos.api.v1.UpdateTodoRequest
+	37,  // 94: memos.api.v1.PlannerService.PostponeTodo:input_type -> memos.api.v1.PostponeTodoRequest
+	38,  // 95: memos.api.v1.PlannerService.SetPlannedWorkout:input_type -> memos.api.v1.SetPlannedWorkoutRequest
+	40,  // 96: memos.api.v1.PlannerService.DeleteTodo:input_type -> memos.api.v1.DeleteTodoRequest
+	41,  // 97: memos.api.v1.PlannerService.GetPlannerNote:input_type -> memos.api.v1.GetPlannerNoteRequest
+	42,  // 98: memos.api.v1.PlannerService.CreatePlannerNote:input_type -> memos.api.v1.CreatePlannerNoteRequest
+	43,  // 99: memos.api.v1.PlannerService.UpdatePlannerNote:input_type -> memos.api.v1.UpdatePlannerNoteRequest
+	44,  // 100: memos.api.v1.PlannerService.DeletePlannerNote:input_type -> memos.api.v1.DeletePlannerNoteRequest
+	50,  // 101: memos.api.v1.PlannerService.GetPlannerSettings:input_type -> memos.api.v1.GetPlannerSettingsRequest
+	51,  // 102: memos.api.v1.PlannerService.UpdatePlannerSettings:input_type -> memos.api.v1.UpdatePlannerSettingsRequest
+	45,  // 103: memos.api.v1.PlannerService.ImportPlanner:input_type -> memos.api.v1.ImportPlannerRequest
+	18,  // 104: memos.api.v1.PlannerService.ListHabits:output_type -> memos.api.v1.ListHabitsResponse
+	4,   // 105: memos.api.v1.PlannerService.CreateHabit:output_type -> memos.api.v1.Habit
+	4,   // 106: memos.api.v1.PlannerService.UpdateHabit:output_type -> memos.api.v1.Habit
+	14,  // 107: memos.api.v1.PlannerService.ListHabitVersions:output_type -> memos.api.v1.ListHabitVersionsResponse
+	5,   // 108: memos.api.v1.PlannerService.UpdateHabitDraft:output_type -> memos.api.v1.HabitVersion
+	73,  // 109: memos.api.v1.PlannerService.DeleteHabitDraft:output_type -> google.protobuf.Empty
+	5,   // 110: memos.api.v1.PlannerService.EnableHabitDraft:output_type -> memos.api.v1.HabitVersion
+	22,  // 111: memos.api.v1.PlannerService.ListPlannerEntries:output_type -> memos.api.v1.ListPlannerEntriesResponse
+	53,  // 112: memos.api.v1.PlannerService.GetWeekProgress:output_type -> memos.api.v1.GetWeekProgressResponse
+	64,  // 113: memos.api.v1.PlannerService.SyncPlannerLibrary:output_type -> memos.api.v1.SyncPlannerLibraryResponse
+	67,  // 114: memos.api.v1.PlannerService.ListExercises:output_type -> memos.api.v1.ListExercisesResponse
+	69,  // 115: memos.api.v1.PlannerService.BatchGetExercises:output_type -> memos.api.v1.BatchGetExercisesResponse
+	62,  // 116: memos.api.v1.PlannerService.GetPlannerConventions:output_type -> memos.api.v1.PlannerConventions
+	24,  // 117: memos.api.v1.PlannerService.ListOpenTodos:output_type -> memos.api.v1.ListOpenTodosResponse
+	26,  // 118: memos.api.v1.PlannerService.ListTodoChanges:output_type -> memos.api.v1.ListTodoChangesResponse
+	29,  // 119: memos.api.v1.PlannerService.ListTodoTags:output_type -> memos.api.v1.ListTodoTagsResponse
+	7,   // 120: memos.api.v1.PlannerService.SetCheckIn:output_type -> memos.api.v1.CheckIn
+	73,  // 121: memos.api.v1.PlannerService.DeleteCheckIn:output_type -> google.protobuf.Empty
+	33,  // 122: memos.api.v1.PlannerService.ListWorkouts:output_type -> memos.api.v1.ListWorkoutsResponse
+	10,  // 123: memos.api.v1.PlannerService.GetTodo:output_type -> memos.api.v1.Todo
+	10,  // 124: memos.api.v1.PlannerService.CreateTodo:output_type -> memos.api.v1.Todo
+	10,  // 125: memos.api.v1.PlannerService.UpdateTodo:output_type -> memos.api.v1.Todo
+	10,  // 126: memos.api.v1.PlannerService.PostponeTodo:output_type -> memos.api.v1.Todo
+	39,  // 127: memos.api.v1.PlannerService.SetPlannedWorkout:output_type -> memos.api.v1.SetPlannedWorkoutResponse
+	73,  // 128: memos.api.v1.PlannerService.DeleteTodo:output_type -> google.protobuf.Empty
+	11,  // 129: memos.api.v1.PlannerService.GetPlannerNote:output_type -> memos.api.v1.PlannerNote
+	11,  // 130: memos.api.v1.PlannerService.CreatePlannerNote:output_type -> memos.api.v1.PlannerNote
+	11,  // 131: memos.api.v1.PlannerService.UpdatePlannerNote:output_type -> memos.api.v1.PlannerNote
+	73,  // 132: memos.api.v1.PlannerService.DeletePlannerNote:output_type -> google.protobuf.Empty
+	49,  // 133: memos.api.v1.PlannerService.GetPlannerSettings:output_type -> memos.api.v1.PlannerSettings
+	49,  // 134: memos.api.v1.PlannerService.UpdatePlannerSettings:output_type -> memos.api.v1.PlannerSettings
+	48,  // 135: memos.api.v1.PlannerService.ImportPlanner:output_type -> memos.api.v1.ImportPlannerResponse
+	104, // [104:136] is the sub-list for method output_type
+	72,  // [72:104] is the sub-list for method input_type
+	72,  // [72:72] is the sub-list for extension type_name
+	72,  // [72:72] is the sub-list for extension extendee
+	0,   // [0:72] is the sub-list for field type_name
 }
 
 func init() { file_api_v1_planner_service_proto_init() }
@@ -4403,7 +5208,7 @@ func file_api_v1_planner_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_v1_planner_service_proto_rawDesc), len(file_api_v1_planner_service_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   57,
+			NumMessages:   67,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
