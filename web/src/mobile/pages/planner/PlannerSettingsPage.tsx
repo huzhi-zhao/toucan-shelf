@@ -176,6 +176,7 @@ export default function PlannerSettingsPage() {
       )}
 
       <List strongIos insetIos className="mt-8">
+        <ListItem link title={COPY.exerciseLibrary.entry} onClick={() => go(MOBILE_ROUTES.PLAN_LIBRARY)} />
         <ListItem link title={COPY.plannerSettings.import} onClick={() => go(MOBILE_ROUTES.PLAN_IMPORT)} />
       </List>
 

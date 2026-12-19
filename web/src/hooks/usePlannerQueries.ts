@@ -1,9 +1,8 @@
 import { create } from "@bufbuild/protobuf";
-import { FieldMaskSchema } from "@bufbuild/protobuf/wkt";
+import { FieldMaskSchema, type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { memoServiceClient, plannerServiceClient } from "@/connect";
-import { buildMemoCreatorFilter } from "@/helpers/resource-names";
-import { State } from "@/types/proto/api/v1/common_pb";
+import { plannerServiceClient } from "@/connect";
 import {
   CheckInSchema,
   HabitSchema,
@@ -17,7 +16,7 @@ import {
   TodoSchema,
   type Workout,
 } from "@/types/proto/api/v1/planner_service_pb";
-import { EXERCISE_KIND_FILTER, guideOf } from "@/utils/exerciseLibrary";
+import { type ExerciseGuide, guideOfExercise } from "@/utils/exerciseLibrary";
 
 // The planner is personal data (habits, check-ins, todos, notes); see
 // docs/dev/requirements/planner-and-check-in.md. Every write invalidates the
@@ -33,7 +32,7 @@ export const plannerKeys = {
   note: (name?: string) => [...plannerKeys.all, "note", name] as const,
   todoTags: () => [...plannerKeys.all, "todoTags"] as const,
   settings: () => [...plannerKeys.all, "settings"] as const,
-  exerciseLibrary: (creator: string) => [...plannerKeys.all, "exerciseLibrary", creator] as const,
+  exerciseLibrary: () => [...plannerKeys.all, "exerciseLibrary"] as const,
   recentWorkouts: (habit: string) => [...plannerKeys.all, "recentWorkouts", habit] as const,
 };
 
@@ -268,18 +267,42 @@ export function useImportPlanner() {
 }
 
 /**
- * The exercise library (requirement §2.4.4): the creator's unarchived documents with `kind: exercise` in their
- * frontmatter. Loaded only when `enabled`, i.e. while picking an exercise.
+ * The exercise library (requirement planner-agent-connector §2.2): the table synced from the knowledge base,
+ * with the agent summaries, and when it was last synced. Loaded only when `enabled`.
  */
-export function useExerciseLibrary(creator: string, enabled: boolean) {
+export function useExerciseLibrary(enabled: boolean) {
   return useQuery({
-    queryKey: plannerKeys.exerciseLibrary(creator),
+    queryKey: plannerKeys.exerciseLibrary(),
     queryFn: async () => {
-      const filter = [buildMemoCreatorFilter(creator), EXERCISE_KIND_FILTER].filter(Boolean).join(" && ");
-      const response = await memoServiceClient.listMemos({ pageSize: 1000, state: State.NORMAL, filter });
-      return response.memos.flatMap((memo) => guideOf(memo) ?? []);
+      const guides: ExerciseGuide[] = [];
+      let lastSyncTime: Timestamp | undefined;
+      let pageToken = "";
+      do {
+        const page = await plannerServiceClient.listExercises({ includeSummary: true, pageSize: 100, pageToken });
+        guides.push(...page.exercises.map(guideOfExercise));
+        lastSyncTime = page.lastSyncTime ?? lastSyncTime;
+        pageToken = page.nextPageToken;
+      } while (pageToken);
+      return { guides, lastSyncTime: lastSyncTime ? timestampDate(lastSyncTime) : undefined };
     },
-    enabled: enabled && Boolean(creator),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** The planning conventions of a domain, or null when none was synced. */
+export function useExerciseConventions(enabled: boolean, domain = "workout") {
+  return useQuery({
+    queryKey: [...plannerKeys.all, "conventions", domain] as const,
+    queryFn: async () => {
+      try {
+        return await plannerServiceClient.getPlannerConventions({ domain });
+      } catch (error) {
+        if (error instanceof ConnectError && error.code === Code.NotFound) return null;
+        throw error;
+      }
+    },
+    enabled,
     staleTime: 60_000,
   });
 }

@@ -1,49 +1,63 @@
-import { parseFrontmatter } from "@/utils/frontmatter";
+import type { LibraryExercise } from "@/types/proto/api/v1/planner_service_pb";
 
 /**
- * The exercise library (requirement §2.4.4, ADR 0023): the user's documents with `kind: exercise` in their
- * frontmatter, one guide per exercise. A guide's resource name is the exercise's identity; a workout's
- * exercise links it through `doc`.
+ * The exercise library (requirement planner-agent-connector §2.2, ADR 0024): a table synced from the knowledge
+ * base, one entry per exercise. The entry's guide document (`name`, `memos/{uid}`) is the exercise's identity; a
+ * workout's exercise links it through `doc`. The fields are read-only in the app.
  */
 export interface ExerciseGuide {
-  /** `memos/{uid}`. */
+  /** The guide document, `memos/{uid}`. */
   name: string;
+  /** The exercise's name as it is written in check-ins. */
   title: string;
-  /** "" when the guide names none. */
+  /** "" for most stretches and yoga poses. */
   group: string;
   /** Other names the exercise goes by, for search. */
   aliases: string[];
+  category: string;
+  /** "gym" and/or "bedroom". */
+  locations: string[];
+  equipment: string[];
+  /** selected | preferred | candidate | avoid. */
+  status: string;
+  /** The note written for an agent; plain text or simple Markdown. */
+  summary: string;
+  sourceUrl: string;
 }
 
-/** The filter text that narrows the server's list to likely guides; `guideOf` then reads each one properly. */
-export const EXERCISE_KIND_FILTER = 'content.contains("kind: exercise")';
+/** An entry of the library as the app uses it. */
+export function guideOfExercise(exercise: LibraryExercise): ExerciseGuide {
+  return {
+    name: exercise.doc,
+    title: exercise.name,
+    group: exercise.group,
+    aliases: exercise.aliases,
+    category: exercise.category,
+    locations: exercise.locations,
+    equipment: exercise.equipment,
+    status: exercise.status || "candidate",
+    summary: exercise.agentSummary,
+    sourceUrl: exercise.sourceUrl,
+  };
+}
+
+/** The categories in the order they are listed. */
+export const EXERCISE_CATEGORY_ORDER = ["strength", "stretch", "yoga"];
 
 /** The groups in the order they are listed; any other group comes after them, by name. */
 export const EXERCISE_GROUP_ORDER = ["腿臀", "推", "拉", "核心"];
 
-/** A document as a guide, or undefined when its frontmatter does not say `kind: exercise`. */
-export function guideOf(memo: { name: string; title: string; content: string }): ExerciseGuide | undefined {
-  const properties = parseFrontmatter(memo.content).properties;
-  const value = (key: string) => properties.find((p) => p.key === key)?.value;
-  if (value("kind") !== "exercise") return undefined;
-  const group = value("group");
-  const aliases = value("aliases");
-  return {
-    name: memo.name,
-    title: memo.title,
-    group: typeof group === "string" ? group.trim() : "",
-    aliases: Array.isArray(aliases) ? aliases : typeof aliases === "string" && aliases ? [aliases] : [],
-  };
-}
-
-/** Whether a guide matches a search: its title or an alias contains the text, ignoring case. */
+/** Whether a guide matches a search: its name or an alias contains the text, ignoring case. */
 export function guideMatches(guide: ExerciseGuide, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
   return [guide.title, ...guide.aliases].some((text) => text.toLowerCase().includes(q));
 }
 
-/** Guides by group, groups in EXERCISE_GROUP_ORDER then by name (no group last), titles in order within. */
+/**
+ * Guides by group, groups in EXERCISE_GROUP_ORDER then by name (no group last). Within a group the ones marked
+ * "avoid" come last, then by name.
+ */
 export function groupGuides(guides: ExerciseGuide[]): { group: string; guides: ExerciseGuide[] }[] {
   const byGroup = new Map<string, ExerciseGuide[]>();
   for (const guide of guides) byGroup.set(guide.group, [...(byGroup.get(guide.group) ?? []), guide]);
@@ -52,7 +66,11 @@ export function groupGuides(guides: ExerciseGuide[]): { group: string; guides: E
     if (known >= 0) return known;
     return group ? EXERCISE_GROUP_ORDER.length : EXERCISE_GROUP_ORDER.length + 1;
   };
+  const avoided = (guide: ExerciseGuide) => (guide.status === "avoid" ? 1 : 0);
   return [...byGroup.entries()]
     .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b, "zh"))
-    .map(([group, list]) => ({ group, guides: [...list].sort((a, b) => a.title.localeCompare(b.title, "zh")) }));
+    .map(([group, list]) => ({
+      group,
+      guides: [...list].sort((a, b) => avoided(a) - avoided(b) || a.title.localeCompare(b.title, "zh")),
+    }));
 }
